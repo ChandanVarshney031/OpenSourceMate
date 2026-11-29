@@ -7,6 +7,7 @@ import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
 import FirstPrChecklistPanel from "./FirstPrChecklistPanel";
+import TimeAgo from "./TimeAgo";
 import { KNOWN_REPO_FRIENDLINESS } from "../utils/repoFriendliness";
 
 export interface IssueCardProps {
@@ -122,6 +123,38 @@ export default function IssueCard({
                 </span>
                 <span className={isDark ? "text-gray-400" : "text-gray-600"}>
                   {issue.comments} comments
+                </span>
+              </>
+            )}
+
+            {/* Created / Age TimeAgo */}
+            {issue.created_at && (
+              <>
+                <span className="text-gray-500" aria-hidden="true">
+                  •
+                </span>
+                <span className={isDark ? "text-gray-400" : "text-gray-600"}>
+                  <TimeAgo
+                    date={issue.created_at}
+                    prefix="opened"
+                    className="underline decoration-dotted decoration-gray-500/50 underline-offset-2"
+                  />
+                </span>
+              </>
+            )}
+
+            {/* Updated TimeAgo if different from created */}
+            {issue.updated_at && issue.updated_at !== issue.created_at && (
+              <>
+                <span className="text-gray-500 hidden sm:inline" aria-hidden="true">
+                  •
+                </span>
+                <span className={`${isDark ? "text-gray-500" : "text-gray-500"} hidden sm:inline text-[11px]`}>
+                  <TimeAgo
+                    date={issue.updated_at}
+                    prefix="updated"
+                    className="underline decoration-dotted decoration-gray-500/40 underline-offset-2"
+                  />
                 </span>
               </>
             )}
