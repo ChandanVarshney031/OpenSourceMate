@@ -13,6 +13,7 @@ import {
   type CompleteAnalysisResult,
   type ProgramsResponse,
   type AuthUserStatus,
+  type ExternalPrHistory,
 } from "../types/api";
 
 export interface RequestOptions extends RequestInit {
@@ -346,6 +347,28 @@ export async function fetchHealth(options?: RequestOptions): Promise<HealthRespo
 }
 
 export const checkApiHealth = fetchHealth;
+
+/**
+ * Fetches external merged pull request contribution history for an analyzed user (Issues #192, #436).
+ */
+export async function fetchExternalPrs(
+  username: string,
+  options?: RequestOptions & { limit?: number; refresh?: boolean }
+): Promise<ExternalPrHistory> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<ExternalPrHistory>(
+    `/api/github/users/${clean}/external-prs${queryString}`,
+    options
+  );
+}
 
 /**
  * Coordinated search helper that cancels in-flight searches, fetches profile and skills,
