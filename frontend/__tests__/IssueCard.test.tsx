@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import IssueCard from "../components/IssueCard";
 import type { IssueRecommendation } from "../types/api";
 import { setCachedResponsiveness, determineResponsiveness } from "../utils/repoResponsiveness";
@@ -161,5 +161,20 @@ describe("IssueCard Component", () => {
     const friendlinessBadge = screen.getByTestId("friendliness-badge");
     expect(friendlinessBadge).toBeInTheDocument();
     expect(friendlinessBadge).toHaveTextContent("100 Very Welcoming");
+  });
+
+  it("renders How to contribute panel collapsed by default, expanding on toggle", () => {
+    render(<IssueCard issue={sampleIssue} theme="dark" />);
+
+    expect(screen.queryByTestId("how-to-contribute-panel")).toBeNull();
+
+    const toggle = screen.getByTestId("how-to-contribute-toggle");
+    expect(toggle).toBeInTheDocument();
+    expect(toggle).toHaveTextContent("How to contribute");
+
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("how-to-contribute-panel")).toBeInTheDocument();
+    expect(screen.getByText(/How to contribute: First Pull Request Guide/i)).toBeInTheDocument();
+    expect(screen.getByText(/git checkout -b fix\/issue-42/i)).toBeInTheDocument();
   });
 });

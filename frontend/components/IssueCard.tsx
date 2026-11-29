@@ -6,7 +6,7 @@ import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
-import FirstPrChecklistPanel from "./FirstPrChecklistPanel";
+import HowToContributePanel from "./HowToContributePanel";
 import { KNOWN_REPO_FRIENDLINESS } from "../utils/repoFriendliness";
 
 export interface IssueCardProps {
@@ -233,7 +233,9 @@ export default function IssueCard({
                   data-testid="label-glossary-help-link"
                   aria-expanded={showLabelHelp}
                   className={`ml-1 text-[11px] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded ${
-                    isDark ? "text-gray-400 hover:text-purple-300" : "text-gray-500 hover:text-purple-700"
+                    isDark
+                      ? "text-gray-400 hover:text-purple-300"
+                      : "text-gray-500 hover:text-purple-700"
                   }`}
                 >
                   What do these labels mean?
@@ -326,11 +328,15 @@ export default function IssueCard({
             </div>
           )}
 
-          {/* First Pull Request Checklist (Issue #475) */}
-          <FirstPrChecklistPanel
+          {/* How to Contribute / First Pull Request Checklist (Issue #400 / #475) */}
+          <HowToContributePanel
             issue={issue}
             theme={theme}
-            hasContributing={KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false}
+            hasContributing={
+              (issue as any).hasContributing ??
+              (issue as any).has_contributing ??
+              KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false
+            }
           />
         </div>
 
