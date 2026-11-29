@@ -29,6 +29,7 @@ import SkillsToLearn from "../components/SkillsToLearn";
 import TechIcon from "../components/TechIcon";
 import SkillsEditor from "../components/SkillsEditor";
 import IssueCard from "../components/IssueCard";
+import ExternalContributions, { type ExternalPrHistory } from "../components/ExternalContributions";
 import { ThemeSegmentedToggle } from "../components/ThemeToggle";
 import { useTheme } from "../hooks/useTheme";
 import JobOpportunitiesList from "../components/JobOpportunitiesList";
@@ -47,6 +48,7 @@ import {
 import {
   fetchUserProfile,
   fetchUserSkills,
+  fetchExternalPrs,
   fetchMatchedIssues as apiFetchMatchedIssues,
   createSearchSignal,
   cancelPendingSearch,
@@ -239,6 +241,8 @@ export default function Home() {
   ).length;
 
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [externalPrs, setExternalPrs] = useState<ExternalPrHistory | null>(null);
+  const [loadingExternalPrs, setLoadingExternalPrs] = useState<boolean>(false);
 
   const { isOnline } = useOnlineStatus();
   const [cachedData, setCachedData] = useState<CachedAnalysisData | null>(null);
@@ -646,6 +650,7 @@ export default function Home() {
     if (!previousData) {
       setRecommendations([]);
       setCustomSkills(null);
+      setExternalPrs(null);
     } else {
       setCustomSkills(null);
     }
@@ -653,6 +658,13 @@ export default function Home() {
     const searchSignal = createSearchSignal();
 
     try {
+      setLoadingExternalPrs(true);
+      // Fetch external contributions concurrently with profile
+      fetchExternalPrs(cleanUsername, { signal: searchSignal })
+        .then((data) => setExternalPrs(data))
+        .catch(() => setExternalPrs(null))
+        .finally(() => setLoadingExternalPrs(false));
+
       const profileData = await fetchUserProfile(cleanUsername, { signal: searchSignal });
       setAnalysisStep("detecting-skills");
       const skillsData = await fetchUserSkills(cleanUsername, { signal: searchSignal });
@@ -1421,6 +1433,16 @@ export default function Home() {
                   <ProfileCard
                     profile={profile}
                     onExport={(format) => handleExport(format)}
+                    className="mb-6"
+                  />
+                )}
+
+                {/* Open-Source Contribution Summary (Issue #436) */}
+                {(externalPrs || loadingExternalPrs) && (
+                  <ExternalContributions
+                    data={externalPrs}
+                    loading={loadingExternalPrs}
+                    theme={theme}
                     className="mb-8"
                   />
                 )}

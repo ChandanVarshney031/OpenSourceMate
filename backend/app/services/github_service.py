@@ -762,6 +762,8 @@ async def fetch_merged_external_pull_requests(
             "repositories_count": 0,
             "top_repositories": [],
             "recent_prs": [],
+            "first_contribution_date": None,
+            "contributor_tier": "newcomer",
         }
 
     response.raise_for_status()
@@ -771,6 +773,7 @@ async def fetch_merged_external_pull_requests(
 
     repo_counts: dict[str, int] = {}
     recent_prs = []
+    first_date: str | None = None
 
     for item in items:
         repo_url = item.get("repository_url", "")
@@ -779,14 +782,21 @@ async def fetch_merged_external_pull_requests(
         repo_name = f"{parts[-2]}/{parts[-1]}" if len(parts) >= 2 else "external/repo"
 
         repo_counts[repo_name] = repo_counts.get(repo_name, 0) + 1
+        item_created = item.get("created_at")
+        item_closed = item.get("closed_at")
+        contrib_date = item_closed or item_created
+        if contrib_date:
+            if first_date is None or contrib_date < first_date:
+                first_date = contrib_date
+
         recent_prs.append(
             {
                 "id": item.get("id"),
                 "title": item.get("title"),
                 "html_url": item.get("html_url"),
                 "repository": repo_name,
-                "created_at": item.get("created_at"),
-                "closed_at": item.get("closed_at"),
+                "created_at": item_created,
+                "closed_at": item_closed,
             }
         )
 
@@ -799,12 +809,17 @@ async def fetch_merged_external_pull_requests(
         reverse=True,
     )
 
+    # Determine contributor tier: newcomer vs experienced contributor (Issue #436)
+    contributor_tier = "experienced" if total_count >= 3 else "newcomer"
+
     result = {
         "username": clean_user,
         "total_merged_prs": total_count,
         "repositories_count": len(repo_counts),
         "top_repositories": sorted_repos[:10],
         "recent_prs": recent_prs[:5],
+        "first_contribution_date": first_date,
+        "contributor_tier": contributor_tier,
     }
 
     cache.set(cache_key, result, ttl=900)

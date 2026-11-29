@@ -130,6 +130,25 @@ export interface HealthResponse {
   timestamp?: string;
 }
 
+export interface ExternalPrItem {
+  id: number;
+  title: string;
+  html_url: string;
+  repository: string;
+  created_at?: string;
+  closed_at?: string;
+}
+
+export interface ExternalPrHistory {
+  username: string;
+  total_merged_prs: number;
+  repositories_count: number;
+  top_repositories: Array<{ repository: string; count: number }>;
+  recent_prs: ExternalPrItem[];
+  first_contribution_date?: string | null;
+  contributor_tier?: "newcomer" | "experienced" | string;
+}
+
 export interface ApiErrorDetail {
   code?: string;
   message?: string;
@@ -147,6 +166,7 @@ export interface CompleteAnalysisResult {
   profile: GitHubUserProfile;
   skills: UserSkillsResponse;
   issues?: MatchedIssuesResponse;
+  externalPrs?: ExternalPrHistory;
 }
 
 /**
