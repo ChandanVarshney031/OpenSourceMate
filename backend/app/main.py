@@ -6,6 +6,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes.ai import router as ai_router
@@ -17,10 +18,15 @@ from app.api.routes.matching import router as matching_router
 from app.api.routes.text_skills import router as text_skills_router
 from app.config import get_settings
 from app.exceptions import APIException
+from app.middleware.auth_context import UserTokenContextMiddleware
+from app.middleware.logging import StructuredLoggingMiddleware
+from app.middleware.rate_limit import IPRateLimitMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.schemas.openapi_serializers import (
     ApiVersionOverviewSerializer,
 )
 from app.schemas.serializers import (
+    ErrorResponseSerializer,
     HealthDiagnosticsSerializer,
     HealthResponseSerializer,
     ReadinessResponseSerializer,
@@ -39,6 +45,7 @@ from app.services.session_service import (
     session_store,
     set_current_user_token,
 )
+from app.utils.logging import setup_structured_logging
 
 
 @asynccontextmanager
@@ -46,11 +53,6 @@ async def lifespan(app: FastAPI):
     yield
     await close_client()
 
-
-from app.middleware.logging import StructuredLoggingMiddleware
-from app.middleware.rate_limit import IPRateLimitMiddleware
-from app.middleware.security_headers import SecurityHeadersMiddleware
-from app.utils.logging import setup_structured_logging
 
 settings = get_settings()
 setup_structured_logging(level=settings.log_level)
@@ -96,10 +98,16 @@ for backward compatibility.
 * **OpenAPI Specification:** [/openapi.json](/openapi.json)
     """,
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     openapi_tags=tags_metadata,
+    responses={
+        "default": {
+            "model": ErrorResponseSerializer,
+            "description": "Unified error envelope for non-success HTTP responses.",
+        }
+    },
     debug=bool(settings.debug),
     lifespan=lifespan,
     contact={
@@ -112,6 +120,7 @@ for backward compatibility.
     },
 )
 
+app.add_middleware(UserTokenContextMiddleware)
 app.add_middleware(IPRateLimitMiddleware)
 app.add_middleware(StructuredLoggingMiddleware)
 
@@ -178,8 +187,8 @@ async def api_exception_handler(request: Request, exc: APIException):
     )
 
 
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     detail_msg = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
     code_map = {
         400: "BAD_REQUEST",
@@ -325,9 +334,10 @@ async def api_version_directory():
         "documentation": {
             "title": "OpenSourceMate API",
             "version": "1.0.0",
-            "docs_url": "/docs",
-            "redoc_url": "/redoc",
-            "openapi_url": "/openapi.json",
+            "enabled": bool(settings.api_docs_enabled),
+            "docs_url": app.docs_url,
+            "redoc_url": app.redoc_url,
+            "openapi_url": app.openapi_url,
             "tags": [t["name"] for t in tags_metadata],
         },
     }
@@ -455,6 +465,37 @@ async def get_programs_shortcut():
     from app.services.program_service import get_all_programs
 
     return {"programs": get_all_programs()}
+
+
+@app.get(
+    "/metrics",
+    tags=["Health"],
+    summary="Application and upstream service metrics (Issue #452)",
+)
+@app.get(
+    "/api/metrics",
+    tags=["Health"],
+    summary="Application metrics (api)",
+)
+@app.get(
+    "/api/v1/metrics",
+    tags=["Health"],
+    summary="Application metrics (v1)",
+)
+async def get_metrics():
+    """Optional metrics endpoint providing request counts, latencies, and GitHub error counts.
+
+    Disabled by default. Enabled by setting METRICS_ENABLED=true in the environment.
+    """
+    settings = get_settings()
+    if not settings.metrics_enabled:
+        raise HTTPException(
+            status_code=404,
+            detail="Metrics collection is disabled. Set METRICS_ENABLED=true to enable.",
+        )
+    from app.services.metrics_service import get_metrics_collector
+
+    return get_metrics_collector().get_metrics_snapshot()
 
 
 # ---------------------------------------------------------
