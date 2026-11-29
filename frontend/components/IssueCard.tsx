@@ -81,6 +81,7 @@ export default function IssueCard({
 
   return (
     <article
+      data-testid="issue-card"
       aria-label={`${issue.title} in ${issue.repository}`}
       className={`rounded-2xl border p-5 transition-all duration-200 hover:border-purple-500/40 ${
         isDark
@@ -233,7 +234,9 @@ export default function IssueCard({
                   data-testid="label-glossary-help-link"
                   aria-expanded={showLabelHelp}
                   className={`ml-1 text-[11px] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded ${
-                    isDark ? "text-gray-400 hover:text-purple-300" : "text-gray-500 hover:text-purple-700"
+                    isDark
+                      ? "text-gray-400 hover:text-purple-300"
+                      : "text-gray-500 hover:text-purple-700"
                   }`}
                 >
                   What do these labels mean?

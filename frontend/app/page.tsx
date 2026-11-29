@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ExportMenu from "../components/ExportMenu";
+import PrintReportButton from "../components/PrintReportButton";
 import GitHubLink from "../components/GitHubLink";
 import UserAuthButton from "../components/UserAuthButton";
 import ProfileCard from "../components/ProfileCard";
@@ -1407,6 +1408,10 @@ export default function Home() {
                         Export as CSV
                       </button>
                       <ExportMenu onExport={handleExport} />
+                      <PrintReportButton
+                        theme={theme}
+                        reportTitle={`OpenSourceMate Analysis - @${profile?.username || username}`}
+                      />
                     </div>
                   )}
                 </div>

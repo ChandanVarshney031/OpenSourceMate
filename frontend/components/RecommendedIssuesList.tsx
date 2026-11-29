@@ -9,6 +9,7 @@ import { rankIssuesForLearningMode, COMMON_TARGET_SKILLS } from "../utils/learni
 import { issueMatchesProgram } from "../utils/programs";
 import ProgramSelector from "./ProgramSelector";
 import ExportMenu from "./ExportMenu";
+import PrintReportButton from "./PrintReportButton";
 import {
   exportRecommendationsData,
   type ExportFormat as RecExportFormat,
@@ -224,31 +225,37 @@ export default function RecommendedIssuesList({
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <ExportMenu
-            onExport={(fmt) => {
-              const activeFilters: ActiveFilters = {
-                language: languageFilter,
-                label: labelFilter,
-                difficulty: difficultyFilter,
-                minScore: minScoreFilter,
-                program: activeProgram,
-                searchQuery: searchQuery,
-                learningMode: isLearningMode,
-                targetSkills: targetSkills,
-              };
-              exportRecommendationsData(
-                {
-                  username,
-                  filters: activeFilters,
-                  issues: filteredIssues,
-                },
-                fmt as RecExportFormat
-              );
-            }}
-            disabled={filteredIssues.length === 0}
-            label="Export Issues"
-            ariaLabel="Export recommendations as CSV, Markdown or JSON"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportMenu
+              onExport={(fmt) => {
+                const activeFilters: ActiveFilters = {
+                  language: languageFilter,
+                  label: labelFilter,
+                  difficulty: difficultyFilter,
+                  minScore: minScoreFilter,
+                  program: activeProgram,
+                  searchQuery: searchQuery,
+                  learningMode: isLearningMode,
+                  targetSkills: targetSkills,
+                };
+                exportRecommendationsData(
+                  {
+                    username,
+                    filters: activeFilters,
+                    issues: filteredIssues,
+                  },
+                  fmt as RecExportFormat
+                );
+              }}
+              disabled={filteredIssues.length === 0}
+              label="Export Issues"
+              ariaLabel="Export recommendations as CSV, Markdown or JSON"
+            />
+            <PrintReportButton
+              theme={theme}
+              reportTitle={`OpenSourceMate Recommendations - @${username || "user"}`}
+            />
+          </div>
           {hasIssues && (
             <div className={`text-xs sm:text-sm ${isDark ? "text-gray-400" : "text-gray-500"}`}>
               Showing {filteredIssues.length} of {issues.length} issues
