@@ -359,21 +359,30 @@ git checkout -b feat/your-feature-name
 
 ### Commit Message Guidelines
 
-We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification:
+We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification (`type(scope): subject` or `type: subject`). Commit messages and PR titles directly drive our automated changelog generation and [semantic versioning](https://semver.org/) via Release Please:
 
-- `feat:` A new user-facing feature or enhancement
-- `fix:` A bug fix
-- `docs:` Documentation updates
-- `test:` Adding or updating tests
-- `refactor:` Code improvements that do not fix a bug or add a feature
+- `feat:` A new user-facing feature or enhancement (**triggers a MINOR version bump**, e.g., `0.1.0` → `0.2.0`)
+- `fix:` A bug fix (**triggers a PATCH version bump**, e.g., `0.1.0` → `0.1.1`)
+- `perf:` A performance improvement (**triggers a PATCH version bump**)
+- `docs:` Documentation updates only
+- `test:` Adding or correcting tests
+- `refactor:` Code improvements that neither fix a bug nor add a feature
 - `style:` Formatting, whitespace, or missing semicolon changes
 - `chore:` Tooling, dependency, or configuration updates
+- `ci:` Continuous Integration workflow and pipeline updates
+- `build:` Build system or external dependency updates
+- `revert:` Reverting a previous commit or PR
+
+**Breaking Changes**:
+Add an exclamation mark `!` before the colon (e.g., `feat(api)!: change user endpoint response format`) or include `BREAKING CHANGE:` in the commit message body/footer to indicate a breaking change (**triggers a MAJOR version bump**, e.g., `0.1.0` → `1.0.0`).
 
 Examples:
 
 - `feat(ui): add mobile navigation menu and drawer`
 - `fix(backend): handle 403 GitHub API rate limits gracefully`
 - `docs: add comprehensive CONTRIBUTING.md guide`
+- `chore(deps): bump next from 16.4.5 to 16.4.6`
+- `feat(api)!: drop legacy v0 endpoints`
 
 ### Submitting a Pull Request
 
@@ -392,25 +401,23 @@ Examples:
 
 #### PR titles
 
-The title of every pull request must follow the same Conventional Commits format as commit messages:
+Because pull requests are merged via squash commits, the PR title becomes the commit message on the `main` branch. Therefore, the title of every pull request must strictly follow the Conventional Commits format:
 `type: short summary` or `type(scope): short summary`.
 
-- Allowed types: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`, `ci`, `build`, `perf`, `revert`.
-- The scope in brackets is optional and the summary must not be empty. Add `!` before the colon for a breaking change, e.g. `feat(api)!: rename the health endpoint`.
-- Good: `feat(ui): add mobile navigation menu`, `fix(backend): handle 403 GitHub API rate limits`, `docs: update the deployment guide`.
-- Bad: `Update stuff`, `Feat: add menu` (the type is lowercase), `fix:handle errors` (a space is needed after the colon).
+- **Allowed types**: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`, `ci`, `build`, `perf`, `revert`.
+- The scope in parentheses is optional and the summary must not be empty. Add `!` before the colon for a breaking change, e.g. `feat(api)!: rename the health endpoint`.
+- **Good**: `feat(ui): add mobile navigation menu`, `fix(backend): handle 403 GitHub API rate limits`, `docs: update deployment guide`.
+- **Bad**: `Update stuff`, `Feat: add menu` (the type must be lowercase), `fix:handle errors` (a space is required after the colon).
 
-The **PR Title** workflow checks this on every pull request and fails with an example if the title does not match.
-To fix it, edit the title on GitHub; the check runs again automatically. Dependabot pull requests are skipped.
+The **PR Title Check** workflow (`.github/workflows/pr-title.yml`) automatically checks this on every pull request (`opened`, `edited`, `synchronize`, `reopened`). If the title does not conform, the check fails with a helpful diagnostic message explaining the required format and allowed types. To fix it, edit the title on GitHub; the check runs again automatically. Dependabot pull requests and automated release PRs are skipped.
 
-### Updating the changelog
+### Automated Releases & Changelog Generation
 
-Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) when your pull request changes
-what users or contributors see: a new feature, a behaviour change, a bug fix, or a new setup step.
-Put it under `Added`, `Changed` or `Fixed` and keep it to one line. Typo fixes, refactors with no visible
-change and dependency bumps do not need an entry. Maintainers move the `Unreleased` entries under a
-version heading when a release is cut. Releases use the categories in [.github/release.yml](.github/release.yml),
-which GitHub reads from your issue and PR labels.
+OpenSourceMate uses [Release Please](https://github.com/googleapis/release-please) to fully automate changelog generation and semantic releases.
+
+- **Automated Changelog**: You do **not** need to manually edit `CHANGELOG.md`. When PRs with Conventional Commit titles are merged into `main`, Release Please parses the commit titles and categorizes them automatically (e.g., Features, Bug Fixes, Documentation, Performance Improvements).
+- **Release Pull Requests**: On push to `main`, the `release-please.yml` workflow runs. If release-triggering changes (`feat`, `fix`, or breaking changes) are present since the last release, Release Please opens (or updates) an ongoing release PR titled `chore(main): release x.y.z`. This PR automatically bumps version numbers across `frontend/package.json`, `pyproject.toml`, and `backend/pyproject.toml`, and appends formatted changelog entries to `CHANGELOG.md`.
+- **Publishing Releases**: When maintainers merge the release PR into `main`, Release Please automatically creates the corresponding GitHub Release and tags the repository (`vX.Y.Z`).
 
 ---
 

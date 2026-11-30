@@ -1,10 +1,12 @@
-name: PR Title
+name: PR Title Check
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
-permissions: {}
+permissions:
+  pull-requests: read
+  statuses: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -12,42 +14,60 @@ concurrency:
 
 jobs:
   check-title:
-    name: Conventional Commits title
+    name: Conventional Commits Lint
     runs-on: ubuntu-latest
-    # Dependabot titles ("Bump x from 1 to 2") are generated, so skip them.
-    if: github.actor != 'dependabot[bot]'
+    # Dependabot titles ("Bump x from 1 to 2") and Release Please PRs are generated, so skip them.
+    if: "github.actor != 'dependabot[bot]' && !startsWith(github.event.pull_request.title, 'chore(main): release')"
 
     steps:
-      - name: Check PR title
+      - name: Validate PR title format
         env:
-          # Passed through env so the title is never interpolated into the script.
+          # Passed through env so the title is never interpolated directly into the shell script.
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
+          # Allowed Conventional Commit types
           types='feat|fix|docs|test|refactor|style|chore|ci|build|perf|revert'
           pattern="^(${types})(\([A-Za-z0-9._/-]+\))?!?: [^[:space:]].*$"
 
           if [[ "$PR_TITLE" =~ $pattern ]]; then
-            echo "PR title is OK: $PR_TITLE"
+            echo "✅ PR title follows Conventional Commits: $PR_TITLE"
             exit 0
           fi
 
-          echo "::error title=PR title does not follow Conventional Commits::\"$PR_TITLE\" must look like type(scope): short summary"
+          echo "::error title=Conventional Commit Title Validation Failed::\"$PR_TITLE\" does not follow Conventional Commits format 'type(scope): summary'"
           {
-            echo "### PR title check failed"
+            echo "### ❌ PR title validation failed"
             echo
-            echo "Current title: \`$PR_TITLE\`"
+            echo "**Current title:** \`$PR_TITLE\`"
             echo
-            echo "The title has to look like \`type: short summary\` or \`type(scope): short summary\`."
+            echo "Every pull request title must follow the **Conventional Commits** specification:"
+            echo "\`type: short summary\` or \`type(scope): short summary\`"
             echo
-            echo "Allowed types: \`${types//|/\`, \`}\`"
+            echo "#### Allowed Types:"
+            echo "- \`feat\`: A new user-facing feature or enhancement (triggers MINOR version bump)"
+            echo "- \`fix\`: A bug fix (triggers PATCH version bump)"
+            echo "- \`docs\`: Documentation updates only"
+            echo "- \`test\`: Adding or correcting tests"
+            echo "- \`refactor\`: Code changes that neither fix bugs nor add features"
+            echo "- \`style\`: Formatting, white-space, semicolon adjustments"
+            echo "- \`perf\`: Performance improvements"
+            echo "- \`chore\`: Tooling, maintenance, dependency, or config updates"
+            echo "- \`ci\`: Continuous Integration workflow updates"
+            echo "- \`build\`: Build system or packaging updates"
+            echo "- \`revert\`: Reverting a previous commit/PR"
             echo
-            echo "Examples:"
+            echo "#### Breaking Changes:"
+            echo "Add an exclamation mark \`!\` before the colon (e.g., \`feat(api)!: breaking change\`) to indicate a BREAKING CHANGE (triggers MAJOR version bump)."
             echo
-            echo "- \`feat(ui): add mobile navigation menu\`"
-            echo "- \`fix(backend): handle 403 GitHub API rate limits\`"
-            echo "- \`docs: update the deployment guide\`"
+            echo "#### Valid Examples:"
+            echo "- \`feat(ui): add mobile navigation drawer\`"
+            echo "- \`fix(backend): handle 403 GitHub API rate limits gracefully\`"
+            echo "- \`docs: update quickstart guide in README\`"
+            echo "- \`chore(deps): bump next from 16.4.5 to 16.4.6\`"
             echo
-            echo "To fix it, edit the title of this pull request. The check runs again by itself."
-            echo "See the Conventional Commits section in CONTRIBUTING.md."
+            echo "#### How to fix:"
+            echo "1. Edit the title of this pull request on GitHub."
+            echo "2. This check will automatically re-run and pass once updated."
+            echo "See the [Conventional Commits Guidelines in CONTRIBUTING.md](CONTRIBUTING.md#commit-message-guidelines)."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
