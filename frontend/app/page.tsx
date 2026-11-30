@@ -1522,7 +1522,10 @@ export default function Home() {
                           className="mt-8"
                         />
 
-                        <div className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5">
+                        <div
+                          data-testid="skill-badge-list"
+                          className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5"
+                        >
                           {activeSkills.map((skillName) => {
                             const detectedSkill = skills.skills.find(
                               (s) => s.name.toLowerCase() === skillName.toLowerCase()
