@@ -74,6 +74,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Build Storybook documentation bundle
+        run: npm run build-storybook
+
       - name: Check JavaScript bundle size against budgets
         run: npm run check:bundle-budget
 

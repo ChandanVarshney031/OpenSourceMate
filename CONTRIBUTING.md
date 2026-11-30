@@ -272,6 +272,49 @@ npm run test:coverage
 - **Thresholds**: Minimum **50%** across statements, branches, functions, and lines.
 - Summaries are written to `frontend/coverage/` and published in CI summaries.
 
+### Storybook UI Component Development
+
+OpenSourceMate maintains an isolated component library with Storybook:
+
+```bash
+cd frontend
+npm run storybook          # Start Storybook dev server at http://localhost:6006
+npm run build-storybook    # Build static Storybook production bundle
+```
+
+#### How to Add a Story
+When creating or updating a shared UI component, add a corresponding story in `frontend/stories/`:
+
+1. Create `<ComponentName>.stories.tsx` under `frontend/stories/`.
+2. Configure component metadata using `Meta<typeof ComponentName>` with `tags: ["autodocs"]`.
+3. Declare `argTypes` to provide interactive controls for its main props (e.g. `theme`, variants, states).
+4. Define stories covering both Light and Dark themes:
+   ```tsx
+   import type { Meta, StoryObj } from "@storybook/react";
+   import MyComponent from "../components/MyComponent";
+
+   const meta: Meta<typeof MyComponent> = {
+     title: "Components/MyComponent",
+     component: MyComponent,
+     tags: ["autodocs"],
+     argTypes: {
+       theme: { control: "radio", options: ["dark", "light"] },
+     },
+   };
+
+   export default meta;
+   type Story = StoryObj<typeof MyComponent>;
+
+   export const DefaultDark: Story = {
+     args: { theme: "dark" },
+   };
+
+   export const DefaultLight: Story = {
+     args: { theme: "light" },
+   };
+   ```
+5. Ensure the component passes accessibility checks via the `@storybook/addon-a11y` panel.
+
 ---
 
 ### Before opening a pull request
