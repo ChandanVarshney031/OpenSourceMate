@@ -8,6 +8,7 @@ import {
   type GitHubUserProfile,
   type UserSkillsResponse,
   type MatchedIssuesResponse,
+  type MatchedRepositoriesResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
@@ -406,6 +407,39 @@ export async function searchUser(
   }
 
   return { profile, skills, issues };
+}
+
+/**
+ * Fetches recommended non-archived repositories ranked by overlap with user skills (Issue #399).
+ */
+export async function fetchRecommendedRepositories(
+  username: string,
+  options?: RequestOptions & {
+    skills?: string[];
+    limit?: number;
+    cursor?: number;
+    refresh?: boolean;
+  }
+): Promise<MatchedRepositoriesResponse> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.skills && options.skills.length > 0) {
+    options.skills.forEach((s) => query.append("skills", s));
+  }
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.cursor !== undefined) {
+    query.append("cursor", options.cursor.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<MatchedRepositoriesResponse>(
+    `/api/matching/users/${clean}/repositories${queryString}`,
+    options
+  );
 }
 
 /**
