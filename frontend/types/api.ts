@@ -106,6 +106,40 @@ export interface MatchedIssuesResponse {
   limit?: number;
 }
 
+export interface RecommendedRepositoryIssueSummary {
+  id: number;
+  title: string;
+  url: string;
+  labels: string[];
+  updated_at?: string | null;
+}
+
+export interface RecommendedRepository {
+  repository: string;
+  url: string;
+  issues_url: string;
+  description?: string | null;
+  primary_language?: string | null;
+  good_first_issue_count: number;
+  last_activity?: string | null;
+  last_activity_label?: string;
+  matched_skills: string[];
+  skill_overlap_count: number;
+  overlap_score: number;
+  stars?: number | null;
+  archived?: boolean;
+  matching_issues?: RecommendedRepositoryIssueSummary[];
+}
+
+export interface MatchedRepositoriesResponse {
+  username: string;
+  skills: string[];
+  repositories: RecommendedRepository[];
+  total: number;
+  next_cursor?: number | null;
+  limit: number;
+}
+
 export interface RepositoryItem {
   name: string;
   description: string | null;

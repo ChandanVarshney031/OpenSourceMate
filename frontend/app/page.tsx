@@ -29,6 +29,8 @@ import SkillsToLearn from "../components/SkillsToLearn";
 import TechIcon from "../components/TechIcon";
 import SkillsEditor from "../components/SkillsEditor";
 import IssueCard from "../components/IssueCard";
+import RecommendedRepositoriesList from "../components/RecommendedRepositoriesList";
+import { rankRepositoriesFromIssues } from "../utils/repoRecommendations";
 import ExternalContributions, { type ExternalPrHistory } from "../components/ExternalContributions";
 import { ThemeSegmentedToggle } from "../components/ThemeToggle";
 import { useTheme } from "../hooks/useTheme";
@@ -1538,6 +1540,20 @@ export default function Home() {
                       </>
                     )}
                   </div>
+                )}
+
+                {/* Recommended Repositories Section (Issue #399) */}
+                {recommendations.length > 0 && activeSkills.length > 0 && (
+                  <RecommendedRepositoriesList
+                    repositories={rankRepositoriesFromIssues(recommendations, activeSkills)}
+                    theme={theme}
+                    onSelectRepository={(repo) => {
+                      setSearchQuery(repo);
+                      document
+                        .getElementById("recommendations")
+                        ?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  />
                 )}
 
                 {/* Recommended Issues Section */}
