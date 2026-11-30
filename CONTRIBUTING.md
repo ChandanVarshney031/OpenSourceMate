@@ -403,6 +403,41 @@ The title of every pull request must follow the same Conventional Commits format
 The **PR Title** workflow checks this on every pull request and fails with an example if the title does not match.
 To fix it, edit the title on GitHub; the check runs again automatically. Dependabot pull requests are skipped.
 
+### Dependency Updates & Review Policy
+
+OpenSourceMate uses [Dependabot](https://docs.github.com/en/code-security/dependabot) to keep dependencies secure and up to date across the frontend, backend, and GitHub Actions workflows.
+
+#### 1. Update Schedule & Grouping Configuration
+Configured in [`.github/dependabot.yml`](.github/dependabot.yml):
+- **Schedule**: Weekly on Mondays at 06:00 UTC.
+- **Grouped Updates**: Minor and patch updates are automatically batched into weekly grouped PRs to minimize noise and review fatigue:
+  - `frontend-minor-and-patch`: npm packages in `/frontend` (`chore(deps): ...`, labeled `dependencies`, `frontend`).
+  - `backend-minor-and-patch`: pip packages in `/backend` (`chore(deps): ...`, labeled `dependencies`, `backend`).
+  - `github-actions-minor-and-patch`: GitHub Actions in `/.github/workflows` (`chore(ci): ...`, labeled `dependencies`, `ci`).
+- **Open PR Limit**: Capped at 5 open pull requests per ecosystem.
+- **Major Updates**: Major version bumps remain un-grouped so that potential breaking changes can be evaluated and tested in isolation.
+
+#### 2. Action Pinning & SHA Maintenance
+- **Immutable SHA Pinning**: All GitHub Actions in `.github/workflows/` must be pinned to full 40-character commit SHAs with a trailing version tag comment (e.g., `uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2`).
+- **Automated SHA Maintenance**: Dependabot detects SHA-pinned actions and automatically opens pull requests updating both the commit SHA and the inline `# vX.Y.Z` comment when new action releases are published.
+- **Supply Chain Security**: SHA pinning prevents tag-mutability attacks and guarantees reproducible, tamper-proof CI workflows.
+
+#### 3. Review & Merge Guidelines
+1. **Automated CI Validation**:
+   - Every dependency PR must pass all checks in `.github/workflows/ci.yml` (linting, type checking, unit tests, and builds).
+   - Security scans in `.github/workflows/security.yml` (`npm audit`, `pip-audit`, Bandit, CodeQL) must pass without high or critical findings.
+2. **Reviewing Grouped Minor & Patch Updates**:
+   - Verify that all CI checks pass.
+   - Inspect package release notes in the Dependabot PR description for any deprecations or unexpected runtime behavior changes.
+   - Squash-merge into `main`.
+3. **Reviewing Major Version Updates**:
+   - Review breaking changes and migration guides from the library maintainers.
+   - Test locally (`npm test`, `pytest`, and local smoke test).
+   - Verify backward compatibility and update documentation before merging.
+4. **Security Advisories (CVEs)**:
+   - Security-related PRs from Dependabot security alerts take precedence over routine weekly updates.
+   - For detailed triage instructions, see [docs/security-scanning.md](docs/security-scanning.md) and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
 ### Updating the changelog
 
 Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) when your pull request changes
