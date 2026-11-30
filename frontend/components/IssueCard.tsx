@@ -81,6 +81,7 @@ export default function IssueCard({
 
   return (
     <article
+      data-testid="issue-card"
       aria-label={`${issue.title} in ${issue.repository}`}
       className={`rounded-2xl border p-5 transition-all duration-200 hover:border-purple-500/40 ${
         isDark
