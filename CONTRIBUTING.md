@@ -403,6 +403,39 @@ The title of every pull request must follow the same Conventional Commits format
 The **PR Title** workflow checks this on every pull request and fails with an example if the title does not match.
 To fix it, edit the title on GitHub; the check runs again automatically. Dependabot pull requests are skipped.
 
+#### Automated PR Labeling (Area & Size)
+
+Pull requests are automatically categorized by domain area and code diff size when opened, reopened, synchronized, or marked ready for review via `.github/workflows/labeler.yml`:
+
+##### 1. Area Labels (`.github/labeler.yml`)
+Mapped by changed file paths via GitHub's `actions/labeler`:
+
+| Label | Scope / Path Patterns |
+| :--- | :--- |
+| `frontend` | User interface, components, pages, styling, mocks, tests (`frontend/**`) |
+| `backend` | FastAPI server logic, REST routes, schemas, services, tests (`backend/**`) |
+| `docs` / `documentation` | Guides, Markdown documentation, issue/PR templates (`docs/**`, `*.md`, `.github/PULL_REQUEST_TEMPLATE.md`) |
+| `CI` / `devops` | Workflows, GitHub actions, Docker, container configurations (`.github/workflows/**`, `Dockerfile*`, `.github/labeler.yml`, etc.) |
+
+If a pull request touches multiple areas (e.g. both frontend and backend), all relevant area labels are applied automatically.
+
+##### 2. Size Labels (Changed Lines)
+Assigned by total lines of code changed (additions + deletions, excluding lockfiles):
+
+| Label | Lines Changed | Description |
+| :--- | :--- | :--- |
+| `size/XS` | 0 – 9 lines | Tiny fixes, typos, one-line patches |
+| `size/S` | 10 – 49 lines | Small fixes, minor component adjustments |
+| `size/M` | 50 – 249 lines | Medium features, targeted components, bug fixes with tests |
+| `size/L` | 250 – 799 lines | Large features or major refactoring |
+| `size/XL` | 800+ lines | Very large architectural additions (consider splitting into smaller PRs) |
+
+##### 3. Security & Fork Safety
+- The labeler workflow triggers on `pull_request_target` with least-privilege token permissions (`contents: read`, `pull-requests: write`).
+- It does **not** check out or execute arbitrary code from untrusted forks.
+- All actions are pinned to immutable 40-character commit SHAs for supply chain integrity.
+- Draft pull requests are skipped until marked "Ready for review".
+
 ### Updating the changelog
 
 Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) when your pull request changes

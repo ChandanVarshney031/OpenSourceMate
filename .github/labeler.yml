@@ -1,6 +1,6 @@
 # Labeler configuration for OpenSourceMate pull requests
 # Automatically categorizes pull requests based on changed paths.
-# References Issue #175 & docs/LABELS.md
+# References Issue #175, Issue #488, docs/LABELS.md & CONTRIBUTING.md
 
 frontend:
   - changed-files:
@@ -41,6 +41,27 @@ backend:
           - 'backend/pytest.ini'
           - 'backend/ruff.toml'
 
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '*.md'
+          - '**/*.md'
+          - 'README.md'
+          - 'README.hi.md'
+          - 'CONTRIBUTING.md'
+          - 'ARCHITECTURE.md'
+          - 'ROADMAP.md'
+          - 'SECURITY.md'
+          - 'FIRST_CONTRIBUTION.md'
+          - 'CODE_OF_CONDUCT.md'
+          - 'CHANGELOG.md'
+          - 'SUPPORT.md'
+          - 'GOVERNANCE.md'
+          - 'PROGRAM_GUIDE.md'
+          - '.github/PULL_REQUEST_TEMPLATE.md'
+          - '.github/ISSUE_TEMPLATE/**'
+
 documentation:
   - changed-files:
       - any-glob-to-any-file:
@@ -48,14 +69,27 @@ documentation:
           - '*.md'
           - '**/*.md'
           - 'README.md'
+          - 'README.hi.md'
           - 'CONTRIBUTING.md'
           - 'ARCHITECTURE.md'
           - 'ROADMAP.md'
           - 'SECURITY.md'
           - 'FIRST_CONTRIBUTION.md'
           - 'CODE_OF_CONDUCT.md'
+          - 'CHANGELOG.md'
+          - 'SUPPORT.md'
+          - 'GOVERNANCE.md'
+          - 'PROGRAM_GUIDE.md'
           - '.github/PULL_REQUEST_TEMPLATE.md'
           - '.github/ISSUE_TEMPLATE/**'
+
+CI:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/workflows/**'
+          - '.github/actions/**'
+          - '.github/labeler.yml'
+          - '.github/dependabot.yml'
 
 devops:
   - changed-files:
