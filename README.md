@@ -40,6 +40,7 @@ The project is being developed with a focus on making open-source contribution d
   - [2. Run the frontend](#2-run-the-frontend)
   - [3. Run the backend](#3-run-the-backend)
   - [Run the backend tests](#run-the-backend-tests)
+- [🌐 Hosting & Deployment](docs/DEPLOYMENT.md)
 - [📡 API Endpoints & Error Handling](#-api-endpoints--error-handling)
   - [Health Check](#health-check)
   - [Unified Error Format](#unified-error-format)
@@ -413,6 +414,18 @@ GITHUB_TOKEN=ghp_yourToken opensourcemate recommend octocat
 ```
 
 > 🔒 **Security Notice**: Tokens are read securely from the environment or flag and are never printed or leaked in output or error messages.
+
+---
+
+## 🌐 Hosting & Deployment
+
+Want to host your own instance of **OpenSourceMate**? Follow our [Deployment & Self-Hosting Guide](docs/DEPLOYMENT.md) for step-by-step free-tier instructions (**Vercel** for the frontend, **Render** or **Railway** for the backend, plus Docker Compose), all required environment variables, and a **GitHub Token & CORS Checklist**.
+
+| Service | Free-Tier Host | One-Click Deploy |
+|---|---|---|
+| **Backend** (FastAPI) | Render (via [`render.yaml`](render.yaml)) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Muskankr/OpenSourceMate) |
+| **Backend** (FastAPI) | Railway (Root Dir `backend`) | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) |
+| **Frontend** (Next.js) | Vercel (Root Dir `frontend`) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FMuskankr%2FOpenSourceMate&root-directory=frontend&env=NEXT_PUBLIC_API_URL,NEXT_PUBLIC_SITE_URL&envDescription=URL%20of%20your%20deployed%20FastAPI%20backend%20and%20frontend%20site&project-name=opensourcemate-frontend&repository-name=opensourcemate) |
 
 ---
 
