@@ -19,6 +19,7 @@ export interface IssueCardProps {
   isSelected?: boolean;
   onHide?: () => void;
   onRestore?: () => void;
+  onOpenRepoDetails?: (repository: string, triggerElement: HTMLElement) => void;
 }
 
 export default function IssueCard({
@@ -30,6 +31,7 @@ export default function IssueCard({
   isSelected = false,
   onHide,
   onRestore,
+  onOpenRepoDetails,
 }: IssueCardProps) {
   const isDark = theme === "dark";
   const cardRef = useRef<HTMLElement>(null);
@@ -398,6 +400,23 @@ export default function IssueCard({
             <span className="text-sm font-bold sm:text-base">{score}%</span>
             <span className="block text-[10px] uppercase tracking-wider text-gray-400">Match</span>
           </div>
+
+          {/* Repository Details Drawer Trigger (Issue #444) */}
+          {onOpenRepoDetails && (
+            <button
+              type="button"
+              onClick={(e) => onOpenRepoDetails(issue.repository, e.currentTarget)}
+              data-testid="repo-details-button"
+              aria-label={`View repository details for ${issue.repository}`}
+              className={`rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                isDark
+                  ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20"
+                  : "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              Repo details
+            </button>
+          )}
 
           {/* Link to GitHub */}
           <a
