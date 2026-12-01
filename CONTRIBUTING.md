@@ -60,6 +60,12 @@ Before contributing, ensure you have the following installed on your system:
 
 ## Project Architecture
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for Mermaid diagrams and module-by-module explanations of:
+- How a username flows from the frontend through the API to GitHub
+- Which backend services call GitHub vs. run pure computation
+- Where skill, issue, repository, and friendliness scoring happens
+- What the frontend caches (`Service Worker` and `localStorage`) and how backend `TTLCache`/ETag caching works
+
 OpenSourceMate is organized as a monorepo with separate frontend and backend directories:
 
 Architecture decisions are recorded in [docs/adr/](docs/adr/). Read the records there

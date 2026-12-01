@@ -148,7 +148,7 @@ OpenSourceMate/
 └── README.md
 ```
 
-> 📖 विस्तृत सिस्टम डिज़ाइन, कंपोनेंट आरेख और अनुरोध प्रवाह (request flows) के लिए [ARCHITECTURE.md](ARCHITECTURE.md) देखें।
+> 📖 विस्तृत सिस्टम डिज़ाइन, Mermaid अनुरोध-प्रवाह/स्कोरिंग आरेख, बैकएंड सेवा सीमाओं और कैशिंग आर्किटेक्चर के लिए [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (और [ARCHITECTURE.md](ARCHITECTURE.md)) देखें।
 
 ---
 
