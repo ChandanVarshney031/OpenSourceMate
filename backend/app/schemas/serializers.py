@@ -1,4 +1,5 @@
 from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -28,9 +29,9 @@ class ErrorResponseSerializer(BaseModel):
     """Unified error envelope returned for all API error responses."""
 
     error: ErrorDetailSerializer
-    detail: str = Field(
+    detail: str | list[dict[str, Any]] = Field(
         ...,
-        description="Top-level error message for backward compatibility",
+        description="Legacy error message or list of request validation errors",
     )
     reset_at: str | None = Field(
         default=None,
@@ -197,6 +198,22 @@ class TopRepositoriesResponseSerializer(BaseModel):
 
 
 # ---------------------------------------------------------
+class SkillEvidenceRepository(BaseModel):
+    """Repository contributing evidence toward a detected skill (Issue #480)."""
+
+    name: str = Field(..., description="Repository full name or name")
+    url: str | None = Field(default=None, description="GitHub repository HTML URL")
+    bytes: int | None = Field(
+        default=None, description="Bytes of code in this language/skill if known"
+    )
+    share: float | None = Field(
+        default=None, description="Approximate percentage share of bytes or repository count"
+    )
+    last_updated: str | None = Field(
+        default=None, description="ISO timestamp of when this repository was last updated"
+    )
+
+
 # Skill Analysis Serializers
 # ---------------------------------------------------------
 class SkillItemSerializer(BaseModel):
@@ -232,6 +249,10 @@ class SkillItemSerializer(BaseModel):
     proficiency_reason: str | None = Field(
         default=None,
         description="Explanation of how the proficiency estimate was computed (Issue #131)",
+    )
+    evidence: list[SkillEvidenceRepository] = Field(
+        default_factory=list,
+        description="Top contributing repositories explaining why this skill was detected (Issue #480)",
     )
 
 
@@ -323,6 +344,16 @@ class MatchedIssuesResponseSerializer(BaseModel):
     recommendations: list[MatchedIssueRecommendationSerializer] = Field(
         default_factory=list, description="Ranked list of recommended issues"
     )
+    total: int = Field(
+        default=0, description="Total count of matching recommendations before pagination (Issue #481)"
+    )
+    next_cursor: int | None = Field(
+        default=None,
+        description="Offset cursor to request the next page of recommendations, or null if no more items (Issue #481)",
+    )
+    limit: int = Field(
+        default=20, description="Pagination page limit applied (Issue #481)"
+    )
 
 
 # ---------------------------------------------------------
@@ -396,3 +427,19 @@ class RepositoryDetailsSerializer(BaseModel):
     license: str | None = Field(default=None, description="SPDX or human-readable license name")
     topics: list[str] = Field(default_factory=list, description="Repository topics")
     cached: bool = Field(default=False, description="Whether the response was served from cache")
+
+# Optional GitHub OAuth Session Serializers (Issue #437)
+# ---------------------------------------------------------
+class AuthSessionSerializer(BaseModel):
+    """Public session status response (never exposes OAuth access tokens)."""
+
+    authenticated: bool = Field(..., description="Whether the user has an active OAuth session")
+    username: str | None = Field(default=None, description="Signed-in GitHub login, if authenticated")
+    avatar_url: str | None = Field(default=None, description="Signed-in user avatar URL, if authenticated")
+
+
+class AuthLogoutSerializer(BaseModel):
+    """Sign-out confirmation response."""
+
+    authenticated: bool = Field(default=False, description="Always false after sign-out")
+    signed_out: bool = Field(default=True, description="Whether the session was terminated")

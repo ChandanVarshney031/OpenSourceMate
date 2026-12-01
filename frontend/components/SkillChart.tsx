@@ -116,6 +116,7 @@ export default function SkillChart({
 
   return (
     <div
+      data-testid="skill-chart"
       className={`rounded-2xl border p-5 sm:p-6 transition-all ${
         theme === "dark" ? "border-white/10 bg-white/[0.02]" : "border-gray-200 bg-white shadow-sm"
       } ${className}`}
