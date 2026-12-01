@@ -1,7 +1,7 @@
 # Production base dependencies for OpenSourceMate API
 # Fast, lightweight setup (<150MB total disk usage)
 fastapi==0.165.0
-uvicorn==0.54.0
+uvicorn==0.55.0
 httpx==0.29.0
 openai==3.60.0
 pydantic==2.14.4
