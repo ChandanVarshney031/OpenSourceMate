@@ -18,6 +18,7 @@ Thank you for your interest in contributing to **OpenSourceMate**! OpenSourceMat
 - [Running Tests & Coverage](#running-tests--coverage)
 - [Development Workflow](#development-workflow)
   - [Claiming an Issue](#claiming-an-issue)
+  - [Issue Triage & Maintainer Playbook](#issue-triage--maintainer-playbook)
   - [Issue Assignment & Inactivity Policy](#issue-assignment--inactivity-policy)
   - [Proposing Larger Changes (RFC Process)](#proposing-larger-changes-rfc-process)
   - [Branch Naming Conventions](#branch-naming-conventions)
@@ -304,6 +305,13 @@ We welcome first-time contributors and experienced developers alike.
 5. Once confirmed, create a feature branch from the latest main and reference the issue in your pull request.
 
 If you can no longer work on a claimed issue, let the maintainers know so someone else can take it.
+
+### Issue Triage & Maintainer Playbook
+
+Maintainers and reviewers follow the [Maintainer Issue Triage Playbook](docs/TRIAGE.md) for:
+- Redirecting questions, early ideas, and showcases to GitHub Discussions (via [`.github/DISCUSSION_TEMPLATE/`](.github/DISCUSSION_TEMPLATE/) and [`.github/ISSUE_TEMPLATE/config.yml`](.github/ISSUE_TEMPLATE/config.yml))
+- Complete definitions of all issue, area, difficulty, and status labels
+- Priority rules (`P0`–`P3`), the `good first issue` readiness checklist, and criteria for closing issues as duplicate or not planned
 
 #### Issue Assignment & Inactivity Policy
 
