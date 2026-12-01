@@ -8,10 +8,13 @@ import {
   type GitHubUserProfile,
   type UserSkillsResponse,
   type MatchedIssuesResponse,
+  type MatchedRepositoriesResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
   type ProgramsResponse,
+  type AuthUserStatus,
+  type ExternalPrHistory,
 } from "../types/api";
 
 export interface RequestOptions extends RequestInit {
@@ -168,6 +171,7 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
 
     try {
       const response = await fetch(url, {
+        credentials: "include",
         ...fetchOptions,
         signal: internalController.signal,
       });
@@ -290,12 +294,15 @@ export async function fetchUserSkills(
 export interface FetchMatchedIssuesOptions extends RequestOptions {
   skills?: string[];
   program?: string;
+  limit?: number;
+  cursor?: number;
 }
 
 /**
  * Fetches open-source issue recommendations matching a user's skills.
  * Optionally accepts an explicit skills array to customize matched technologies,
- * and a program identifier to filter for program-specific issues (e.g. NSoC, Hacktoberfest).
+ * a program identifier to filter for program-specific issues (e.g. NSoC, Hacktoberfest),
+ * and pagination parameters (limit, cursor) (Issue #481).
  */
 export async function fetchMatchedIssues(
   username: string,
@@ -312,6 +319,12 @@ export async function fetchMatchedIssues(
   }
   if (options?.program) {
     query.append("program", options.program);
+  }
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.cursor !== undefined) {
+    query.append("cursor", options.cursor.toString());
   }
   const queryString = query.toString() ? `?${query.toString()}` : "";
   return typedRequest<MatchedIssuesResponse>(
@@ -335,6 +348,28 @@ export async function fetchHealth(options?: RequestOptions): Promise<HealthRespo
 }
 
 export const checkApiHealth = fetchHealth;
+
+/**
+ * Fetches external merged pull request contribution history for an analyzed user (Issues #192, #436).
+ */
+export async function fetchExternalPrs(
+  username: string,
+  options?: RequestOptions & { limit?: number; refresh?: boolean }
+): Promise<ExternalPrHistory> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<ExternalPrHistory>(
+    `/api/github/users/${clean}/external-prs${queryString}`,
+    options
+  );
+}
 
 /**
  * Coordinated search helper that cancels in-flight searches, fetches profile and skills,
@@ -372,4 +407,54 @@ export async function searchUser(
   }
 
   return { profile, skills, issues };
+}
+
+/**
+ * Fetches recommended non-archived repositories ranked by overlap with user skills (Issue #399).
+ */
+export async function fetchRecommendedRepositories(
+  username: string,
+  options?: RequestOptions & {
+    skills?: string[];
+    limit?: number;
+    cursor?: number;
+    refresh?: boolean;
+  }
+): Promise<MatchedRepositoriesResponse> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.skills && options.skills.length > 0) {
+    options.skills.forEach((s) => query.append("skills", s));
+  }
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.cursor !== undefined) {
+    query.append("cursor", options.cursor.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<MatchedRepositoriesResponse>(
+    `/api/matching/users/${clean}/repositories${queryString}`,
+    options
+  );
+}
+
+/**
+ * Fetches current OAuth authentication status of the visitor (Issue #482).
+ */
+export async function fetchAuthStatus(options?: RequestOptions): Promise<AuthUserStatus> {
+  return typedRequest<AuthUserStatus>("/api/auth/me", options);
+}
+
+/**
+ * Signs out of the current visitor session, clearing the HttpOnly cookie (Issue #482).
+ */
+export async function logoutUser(options?: RequestOptions): Promise<{ authenticated: boolean }> {
+  return typedRequest<{ authenticated: boolean }>("/api/auth/logout", {
+    method: "POST",
+    ...options,
+  });
 }

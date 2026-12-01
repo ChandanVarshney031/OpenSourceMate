@@ -64,6 +64,8 @@ async def test_fetch_merged_external_pull_requests_success():
         assert result["top_repositories"][0]["count"] == 2
         assert result["top_repositories"][1]["repository"] == "orgB/repoB"
         assert result["top_repositories"][1]["count"] == 1
+        assert result["contributor_tier"] == "experienced"
+        assert result["first_contribution_date"] == "2026-10-02T10:00:00Z"
 
 
 @pytest.mark.asyncio
@@ -83,6 +85,8 @@ async def test_fetch_merged_external_prs_zero_contributions():
         assert result["total_merged_prs"] == 0
         assert result["repositories_count"] == 0
         assert result["top_repositories"] == []
+        assert result["contributor_tier"] == "newcomer"
+        assert result["first_contribution_date"] is None
 
 
 @pytest.mark.asyncio

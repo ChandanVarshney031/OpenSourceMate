@@ -382,12 +382,61 @@ Examples:
    git push origin feat/your-feature-name
    ```
 2. Open a Pull Request from your branch to `Muskankr/OpenSourceMate:main`.
-3. Provide a clear and detailed PR description:
+3. Give the pull request a title in the Conventional Commits format (see [PR titles](#pr-titles) below).
+4. Provide a clear and detailed PR description:
    - What changes were made and why
    - Related issues (use keywords like `Fixes #123` or `Closes #456`)
    - How the changes were tested locally
    - Screenshots or GIFs for any UI changes
-4. Respond to feedback and make any requested revisions.
+5. Respond to feedback and make any requested revisions.
+
+#### PR titles
+
+The title of every pull request must follow the same Conventional Commits format as commit messages:
+`type: short summary` or `type(scope): short summary`.
+
+- Allowed types: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`, `ci`, `build`, `perf`, `revert`.
+- The scope in brackets is optional and the summary must not be empty. Add `!` before the colon for a breaking change, e.g. `feat(api)!: rename the health endpoint`.
+- Good: `feat(ui): add mobile navigation menu`, `fix(backend): handle 403 GitHub API rate limits`, `docs: update the deployment guide`.
+- Bad: `Update stuff`, `Feat: add menu` (the type is lowercase), `fix:handle errors` (a space is needed after the colon).
+
+The **PR Title** workflow checks this on every pull request and fails with an example if the title does not match.
+To fix it, edit the title on GitHub; the check runs again automatically. Dependabot pull requests are skipped.
+
+### Dependency Updates & Review Policy
+
+OpenSourceMate uses [Dependabot](https://docs.github.com/en/code-security/dependabot) to keep dependencies secure and up to date across the frontend, backend, and GitHub Actions workflows.
+
+#### 1. Update Schedule & Grouping Configuration
+Configured in [`.github/dependabot.yml`](.github/dependabot.yml):
+- **Schedule**: Weekly on Mondays at 06:00 UTC.
+- **Grouped Updates**: Minor and patch updates are automatically batched into weekly grouped PRs to minimize noise and review fatigue:
+  - `frontend-minor-and-patch`: npm packages in `/frontend` (`chore(deps): ...`, labeled `dependencies`, `frontend`).
+  - `backend-minor-and-patch`: pip packages in `/backend` (`chore(deps): ...`, labeled `dependencies`, `backend`).
+  - `github-actions-minor-and-patch`: GitHub Actions in `/.github/workflows` (`chore(ci): ...`, labeled `dependencies`, `ci`).
+- **Open PR Limit**: Capped at 5 open pull requests per ecosystem.
+- **Major Updates**: Major version bumps remain un-grouped so that potential breaking changes can be evaluated and tested in isolation.
+
+#### 2. Action Pinning & SHA Maintenance
+- **Immutable SHA Pinning**: All GitHub Actions in `.github/workflows/` must be pinned to full 40-character commit SHAs with a trailing version tag comment (e.g., `uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2`).
+- **Automated SHA Maintenance**: Dependabot detects SHA-pinned actions and automatically opens pull requests updating both the commit SHA and the inline `# vX.Y.Z` comment when new action releases are published.
+- **Supply Chain Security**: SHA pinning prevents tag-mutability attacks and guarantees reproducible, tamper-proof CI workflows.
+
+#### 3. Review & Merge Guidelines
+1. **Automated CI Validation**:
+   - Every dependency PR must pass all checks in `.github/workflows/ci.yml` (linting, type checking, unit tests, and builds).
+   - Security scans in `.github/workflows/security.yml` (`npm audit`, `pip-audit`, Bandit, CodeQL) must pass without high or critical findings.
+2. **Reviewing Grouped Minor & Patch Updates**:
+   - Verify that all CI checks pass.
+   - Inspect package release notes in the Dependabot PR description for any deprecations or unexpected runtime behavior changes.
+   - Squash-merge into `main`.
+3. **Reviewing Major Version Updates**:
+   - Review breaking changes and migration guides from the library maintainers.
+   - Test locally (`npm test`, `pytest`, and local smoke test).
+   - Verify backward compatibility and update documentation before merging.
+4. **Security Advisories (CVEs)**:
+   - Security-related PRs from Dependabot security alerts take precedence over routine weekly updates.
+   - For detailed triage instructions, see [docs/security-scanning.md](docs/security-scanning.md) and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ### Updating the changelog
 
@@ -419,13 +468,13 @@ We enforce automated code formatting and static analysis using pre-commit, Ruff 
    pre-commit run --all-files
    ```
 
-Pre-commit runs automatically before each commit, checking for trailing whitespace, newline endings, valid YAML, Ruff linting/formatting, and Prettier formatting.
+Pre-commit runs automatically before each commit, checking for trailing whitespace, newline endings, valid YAML, Ruff linting/formatting, Prettier formatting, and ESLint checks on staged frontend files.
 
 ### Backend (Python / FastAPI)
 
-- **Linter & Formatter**: [Ruff](https://docs.astral.sh/ruff/) configured in `pyproject.toml`.
-- Run linter: `ruff check backend` (or `ruff check --fix backend`)
-- Run formatter: `ruff format backend` (or `ruff format --check backend`)
+- **Linter & Formatter**: [Ruff](https://docs.astral.sh/ruff/) configured in `pyproject.toml` and exposed via `backend/Makefile`.
+- Run linter: `cd backend && make lint` (or `ruff check backend`)
+- Run formatter: `cd backend && make format` (or `ruff format backend`)
 - Run tests: `pytest`
 
 ### Frontend (Next.js / TypeScript)
@@ -446,6 +495,10 @@ For full details, refer to the [Linting and Formatting Guide](docs/linting-and-f
 - **Python**: Follow [PEP 8](https://peps.python.org/pep-0008/) style guidelines. Use type hints where appropriate.
 - **TypeScript / React**: Use functional components with TypeScript types. Ensure code passes `npm run lint` with zero errors.
 - **Tailwind CSS**: Follow mobile-first responsive utilities and adhere to the project's dark theme palette.
+- **Accessibility & Motion (WCAG 2.2 Criterion 2.3.3)**:
+  - Respect the user's motion preferences (`prefers-reduced-motion`).
+  - Never introduce animations, spinning loaders, keyframe movements, or transitions without providing a reduced-motion fallback. Use Tailwind's `motion-reduce:*` variants (e.g. `motion-reduce:transition-none`, `motion-reduce:animate-none`, `motion-reduce:transform-none`) or wrap animations in `@media (prefers-reduced-motion: no-preference)`.
+  - For JavaScript programmatic scrolling (`window.scrollTo` or `element.scrollIntoView`), always check `window.matchMedia("(prefers-reduced-motion: reduce)").matches` and set `behavior: "auto"` when reduced motion is preferred.
 
 ---
 
