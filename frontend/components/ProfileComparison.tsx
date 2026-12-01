@@ -6,6 +6,7 @@ import Link from "next/link";
 import { fetchUserProfile, fetchUserSkills, ApiClientError } from "../utils/apiClient";
 import { validateGitHubUsername } from "../utils/validation";
 import { computeProfileComparison } from "../utils/compareProfiles";
+import { resolveFaqLinkForError } from "../utils/faqLinks";
 import type { UserComparisonState } from "../types/compare";
 import TechIcon from "./TechIcon";
 
@@ -846,6 +847,7 @@ function ProfileSummaryCard({
 
   // Error condition: isolated to this user's card
   if (error) {
+    const faqLink = resolveFaqLinkForError({ message: error });
     return (
       <div
         role="alert"
@@ -867,13 +869,21 @@ function ProfileSummaryCard({
         </div>
         <h4 className="text-base font-bold mb-1">Developer #{userNumber} Error</h4>
         <p className="text-xs mb-4 max-w-xs">{error}</p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg bg-red-500/20 px-3.5 py-1.5 text-xs font-semibold transition hover:bg-red-500/30"
-        >
-          Retry @{username}
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg bg-red-500/20 px-3.5 py-1.5 text-xs font-semibold transition hover:bg-red-500/30"
+          >
+            Retry @{username}
+          </button>
+          <Link
+            href={faqLink.href}
+            className="text-xs font-semibold underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded"
+          >
+            {faqLink.label}
+          </Link>
+        </div>
       </div>
     );
   }

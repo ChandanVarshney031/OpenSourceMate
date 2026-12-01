@@ -38,5 +38,7 @@ describe("Landing Page Modular Components", () => {
     render(<Footer theme="dark" />);
     expect(screen.getByText(/OpenSourceMate/i)).toBeInTheDocument();
     expect(screen.getByText(/MIT License/i)).toBeInTheDocument();
+    const faqLink = screen.getByRole("link", { name: /Help & FAQ/i });
+    expect(faqLink).toHaveAttribute("href", "/faq");
   });
 });

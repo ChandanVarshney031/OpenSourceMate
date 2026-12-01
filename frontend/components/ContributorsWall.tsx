@@ -2,7 +2,9 @@
 
 import { memo, useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { isAbortError } from "../utils/apiClient";
+import { getFaqTopicHref } from "../utils/faqLinks";
 import {
   CONTRIBUTORS_PAGE_URL,
   DEFAULT_CONTRIBUTOR_LIMIT,
@@ -162,6 +164,14 @@ export const ContributorsWall = memo(function ContributorsWall({
                 >
                   View contributors on GitHub ↗
                 </a>
+                <Link
+                  href={getFaqTopicHref(
+                    state.kind === "rate_limit" ? "rate-limit-reached" : "how-to-report-problem"
+                  )}
+                  className="rounded text-xs font-semibold text-purple-400 underline underline-offset-2 hover:text-purple-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                >
+                  Troubleshooting FAQ →
+                </Link>
               </div>
             </div>
           )}

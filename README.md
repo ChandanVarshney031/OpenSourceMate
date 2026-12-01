@@ -48,6 +48,7 @@ The project is being developed with a focus on making open-source contribution d
   - [Setup Instructions](#setup-instructions)
   - [Supported Environment Variables](#supported-environment-variables)
 - [🧩 How It Works](#-how-it-works)
+- [❓ Help & FAQ](docs/FAQ.md)
 - [🧹 Code Quality, Linting & Pre-Commit](#-code-quality-linting--pre-commit)
 - [🤝 Contributing](#-contributing)
 - [👥 Contributors](#-contributors)
@@ -741,6 +742,7 @@ For larger changes, please submit an [RFC Proposal](.github/ISSUE_TEMPLATE/propo
 
 Need help setting up OpenSourceMate, debugging an issue, or understanding the project?
 
+- **Help & Troubleshooting FAQ**: Read [docs/FAQ.md](docs/FAQ.md) for answers on user-not-found errors, private profiles, GitHub rate limits, empty issue results, compatibility scoring, and reporting problems.
 - **Q&A & Discussions**: When the repository’s Discussions tab is enabled, use it to ask questions, discuss architectures, or share ideas. See [support guidance](SUPPORT.md) for the appropriate channels.
 - **Bug Reports**: Open a [GitHub Issue](https://github.com/Muskankr/OpenSourceMate/issues) with reproduction steps and sanitized logs.
 - **Important**: Never post API keys, access tokens, or private secrets in public issues or discussions.

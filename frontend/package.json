@@ -14,6 +14,8 @@
     "format:check": "prettier --check .",
     "codegen:types": "node scripts/generate-types.mjs",
     "codegen:check": "node scripts/generate-types.mjs --check",
+    "sync:faq": "node scripts/sync-faq-docs.mjs",
+    "check:faq": "node scripts/sync-faq-docs.mjs --check",
     "test": "jest",
     "test:coverage": "jest --coverage",
     "test:visual": "playwright test e2e/componentsVisual.spec.ts e2e/visualRegression.spec.ts",

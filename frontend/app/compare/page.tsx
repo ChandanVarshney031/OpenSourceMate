@@ -133,6 +133,13 @@ function CompareContent() {
             Privacy
           </Link>
           <span className="hidden sm:inline">•</span>
+          <Link
+            href="/faq"
+            className="transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+          >
+            Help &amp; FAQ
+          </Link>
+          <span className="hidden sm:inline">•</span>
           <BuildVersionBadge theme={theme} />
         </div>
       </footer>

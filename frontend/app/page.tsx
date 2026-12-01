@@ -74,10 +74,12 @@ import { validateGitHubUsername, resolveAnalyzerErrorMessage } from "../utils/va
 import { analyzerReducer, initialAnalyzerState, type AnalyzerData } from "../utils/analyzerState";
 import BuildVersionBadge from "../components/BuildVersionBadge";
 import ContributorsWall from "../components/ContributorsWall";
+import FAQ from "../components/FAQ";
 import OfflineBanner from "../components/OfflineBanner";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useI18n } from "../utils/i18n";
+import { resolveFaqLinkForError, getFaqTopicHref } from "../utils/faqLinks";
 import {
   saveLastAnalysisResult,
   getLastAnalysisResult,
@@ -953,6 +955,13 @@ export default function Home() {
                 {t("nav.compare", "Compare")}
               </Link>
 
+              <a
+                href="#faq"
+                className="rounded-lg px-2 py-1 transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              >
+                {t("nav.faq", "FAQ")}
+              </a>
+
               <GitHubLink className="rounded-lg px-2 py-1 transition hover:text-purple-400" />
 
               <LanguageSwitcher theme={theme} />
@@ -1309,36 +1318,49 @@ export default function Home() {
               )}
 
               {/* Accessible Error Alert (WCAG 2.1 AA: Assertive live region for validation/404/429) */}
-              {error && !serviceError && (
-                <div
-                  id="analyzer-error"
-                  role="alert"
-                  aria-live="assertive"
-                  aria-atomic="true"
-                  className="mt-4 flex flex-col items-center justify-center gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm font-medium text-red-300 sm:flex-row"
-                >
-                  <span>{error}</span>
-                  {canRetry && lastAnalyzed && !isAnalyzing && (
-                    <button
-                      type="button"
-                      disabled={isAnalyzing}
-                      onClick={() => analyzeProfile(lastAnalyzed)}
-                      className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
+              {error && !serviceError && (() => {
+                const faqLink = resolveFaqLinkForError({
+                  status: analyzerState.status === "rate-limited" ? 429 : undefined,
+                  message: error,
+                });
+                return (
+                  <div
+                    id="analyzer-error"
+                    role="alert"
+                    aria-live="assertive"
+                    aria-atomic="true"
+                    className="mt-4 flex flex-col items-center justify-center gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm font-medium text-red-300 sm:flex-row"
+                  >
+                    <span>{error}</span>
+                    {canRetry && lastAnalyzed && !isAnalyzing && (
+                      <button
+                        type="button"
+                        disabled={isAnalyzing}
+                        onClick={() => analyzeProfile(lastAnalyzed)}
+                        className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
+                      >
+                        {t("analyzer.retry", "Retry")}
+                      </button>
+                    )}
+                    {cachedData && !isOnline && (
+                      <button
+                        type="button"
+                        onClick={() => loadCachedAnalysis(cachedData)}
+                        className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                      >
+                        {t("common.offline.viewCachedUser", { username: cachedData.username })}
+                      </button>
+                    )}
+                    <Link
+                      href={faqLink.href}
+                      data-testid="analyzer-error-faq-link"
+                      className="rounded text-xs font-semibold text-red-200 underline underline-offset-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                     >
-                      {t("analyzer.retry", "Retry")}
-                    </button>
-                  )}
-                  {cachedData && !isOnline && (
-                    <button
-                      type="button"
-                      onClick={() => loadCachedAnalysis(cachedData)}
-                      className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
-                    >
-                      {t("common.offline.viewCachedUser", { username: cachedData.username })}
-                    </button>
-                  )}
-                </div>
-              )}
+                      {faqLink.label}
+                    </Link>
+                  </div>
+                );
+              })()}
 
               <p
                 className={`mt-4 text-center text-xs ${
@@ -2041,13 +2063,21 @@ export default function Home() {
                             "Try resetting filters to view all recommended contribution opportunities."
                           )}
                         </p>
-                        <button
-                          type="button"
-                          onClick={resetFilters}
-                          className="mt-4 inline-flex items-center rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-                        >
-                          {t("recommendations.clearFilters", "Clear filters")}
-                        </button>
+                        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={resetFilters}
+                            className="inline-flex items-center rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                          >
+                            {t("recommendations.clearFilters", "Clear filters")}
+                          </button>
+                          <Link
+                            href={getFaqTopicHref("no-issues-found")}
+                            className="text-xs font-semibold text-purple-400 underline underline-offset-2 hover:text-purple-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+                          >
+                            Why are no issues shown? →
+                          </Link>
+                        </div>
                       </div>
                     )}
 
@@ -2055,9 +2085,15 @@ export default function Home() {
                   {!loadingMatching && matchingError && (
                     <div
                       role="alert"
-                      className="mt-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-5 text-center text-sm font-medium text-red-300"
+                      className="mt-6 flex flex-col items-center justify-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-5 text-center text-sm font-medium text-red-300"
                     >
-                      {matchingError}
+                      <span>{matchingError}</span>
+                      <Link
+                        href={getFaqTopicHref("no-issues-found")}
+                        className="text-xs font-semibold text-red-200 underline underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded"
+                      >
+                        Troubleshooting &amp; FAQ →
+                      </Link>
                     </div>
                   )}
 
@@ -2071,6 +2107,21 @@ export default function Home() {
                       <p className={theme === "dark" ? "text-gray-300" : "text-gray-600"}>
                         No matching open issues found for the detected skills at this time.
                       </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs">
+                        <Link
+                          href={getFaqTopicHref("no-issues-found")}
+                          data-testid="empty-issues-faq-link"
+                          className="font-semibold text-purple-400 underline underline-offset-2 hover:text-purple-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+                        >
+                          Why were no issues found? →
+                        </Link>
+                        <Link
+                          href={getFaqTopicHref("how-scoring-works")}
+                          className="font-semibold text-purple-400 underline underline-offset-2 hover:text-purple-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+                        >
+                          How scoring works →
+                        </Link>
+                      </div>
                     </div>
                   )}
 
@@ -2213,6 +2264,43 @@ export default function Home() {
           {/* Contributors Wall (Issue #201) */}
           <ContributorsWall theme={theme} />
 
+          {/* In-App Help & FAQ Section (Issue #531) */}
+          <section
+            id="faq"
+            aria-labelledby="faq-heading"
+            className="px-4 py-16 sm:px-6 sm:py-24"
+          >
+            <div className="mx-auto max-w-5xl">
+              <div className="text-center">
+                <p className="text-xs font-semibold uppercase tracking-wider text-purple-400 sm:text-sm">
+                  HELP &amp; TROUBLESHOOTING
+                </p>
+                <h2
+                  id="faq-heading"
+                  className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl"
+                >
+                  Frequently Asked Questions
+                </h2>
+                <p
+                  className={`mx-auto mt-4 max-w-2xl text-sm sm:text-base ${
+                    theme === "dark" ? "text-gray-300" : "text-gray-600"
+                  }`}
+                >
+                  Quick answers for common errors, rate limits, empty issue matches, scoring, and
+                  privacy.{" "}
+                  <Link
+                    href="/faq"
+                    className="font-semibold text-purple-400 underline underline-offset-2 hover:text-purple-300"
+                  >
+                    Open full Help page →
+                  </Link>
+                </p>
+              </div>
+
+              <FAQ theme={theme} idPrefix="faq-" />
+            </div>
+          </section>
+
           {/* Call to Action */}
           <section className="px-4 py-16 sm:px-6 sm:py-24">
             <div
@@ -2287,6 +2375,14 @@ export default function Home() {
                 className="transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
               >
                 {t("footer.privacy", "Privacy & Data Handling")}
+              </Link>
+              <span>•</span>
+              <Link
+                href="/faq"
+                data-testid="footer-faq-link"
+                className="transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+              >
+                {t("footer.faq", "Help & FAQ")}
               </Link>
               <span>•</span>
               <button

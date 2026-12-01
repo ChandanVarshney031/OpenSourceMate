@@ -1,4 +1,6 @@
 import React from "react";
+import Link from "next/link";
+import { getFaqTopicHref } from "../utils/faqLinks";
 
 export interface RateLimitBannerProps {
   message?: string;
@@ -40,6 +42,12 @@ export const RateLimitBanner: React.FC<RateLimitBannerProps> = ({
               <span className="font-mono font-medium">{retryAfterSeconds}s</span>
             </p>
           )}
+          <Link
+            href={getFaqTopicHref("rate-limit-reached")}
+            className="mt-1.5 inline-block text-xs font-semibold text-amber-300 underline underline-offset-2 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+          >
+            Why did I hit a rate limit? →
+          </Link>
         </div>
       </div>
       {onDismiss && (

@@ -7,6 +7,7 @@ const sidebars: SidebarsConfig = {
       label: "Getting Started",
       items: [
         "DEPLOYMENT",
+        "FAQ",
         "LABELS",
         "CURATED_PROJECTS",
         "proposals",

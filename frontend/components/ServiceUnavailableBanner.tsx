@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { GITHUB_ISSUES_URL } from "../utils/errorHandling";
+import { getFaqTopicHref } from "../utils/faqLinks";
 
 export interface ServiceUnavailableBannerProps {
   /** Optional title override */
@@ -201,6 +203,17 @@ export default function ServiceUnavailableBanner({
               <line x1="10" y1="14" x2="21" y2="3" />
             </svg>
           </a>
+
+          <Link
+            href={getFaqTopicHref("how-to-report-problem")}
+            className={`inline-flex items-center justify-center rounded-xl border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+              isDark
+                ? "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:text-amber-100"
+                : "border-amber-300 bg-white/70 text-amber-800 hover:bg-white hover:text-amber-950"
+            }`}
+          >
+            Troubleshooting FAQ →
+          </Link>
 
           <span className={`text-xs ${isDark ? "text-amber-400/70" : "text-amber-800/70"}`}>
             Backend endpoint:{" "}

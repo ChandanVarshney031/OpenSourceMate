@@ -30,6 +30,7 @@ export const PUBLIC_STATIC_ROUTES: PublicStaticRoute[] = [
   { path: "/", changeFrequency: "weekly", priority: 1.0 },
   { path: "/compare", changeFrequency: "weekly", priority: 0.8 },
   { path: "/contribute", changeFrequency: "weekly", priority: 0.8 },
+  { path: "/faq", changeFrequency: "monthly", priority: 0.6 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.5 },
 ];
 
