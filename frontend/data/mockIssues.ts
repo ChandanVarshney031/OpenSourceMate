@@ -75,6 +75,7 @@ export const MOCK_RECOMMENDED_ISSUES: IssueRecommendation[] = [
     explanation:
       "This issue directly matches your TypeScript experience and has clear acceptance criteria suitable for getting started in Next.js core.",
     difficulty: "Beginner",
+    stars: 125000,
     is_mock: true,
     body: `### Description
 We want to improve keyboard navigation accessibility by adding a global keyboard shortcut (\`Ctrl+J\` / \`Cmd+J\`) to toggle dark mode across docs and dashboard pages.
@@ -129,6 +130,7 @@ For more details on accessibility guidelines, check out the [W3C ARIA Authoring 
     explanation:
       "A great match for backend Python developers comfortable with type annotations and modern async frameworks.",
     difficulty: "Intermediate",
+    stars: 75000,
     is_mock: true,
     body: `### Problem Summary
 When nesting deeply recursive Pydantic v2 models within FastAPI \`Depends()\` or sub-dependencies, the validation schema generator occasionally throws recursion depth errors during OpenAPI generation.
@@ -175,6 +177,7 @@ OpenAPI schema generator should identify cycles and emit a \`$ref\` pointer inst
     explanation:
       "Deep dive into React DOM reconciliation and SVG layout recalculation under heavy rendering workloads.",
     difficulty: "Advanced",
+    stars: 230000,
     is_mock: true,
     body: `### Overview
 Rendering large interactive SVG node graphs (>5,000 DOM nodes) in React currently triggers excessive style and layout recalculations during pan and zoom transitions.
@@ -225,10 +228,11 @@ Contributions, profiling traces, and feedback are welcome!`,
     created_at: "2026-10-05T12:00:00Z",
     updated_at: "2026-10-27T17:00:00Z",
     language: "Go",
-    match_score: 91,
+    match_score: 84,
     match_reasons: ["Matched primary skill: Go", "Network systems programming alignment"],
     explanation: "Requires familiarity with Go's net package and sync.Pool memory reuse patterns.",
     difficulty: "Advanced",
+    stars: 122000,
     is_mock: true,
     body: `### Issue Description
 High-throughput microservices using gRPC transport experience GC pauses under load due to buffer allocations in the TCP connection pool.
@@ -262,11 +266,12 @@ var bufPool = sync.Pool{
     created_at: "2026-10-22T09:30:00Z",
     updated_at: "2026-10-31T15:00:00Z",
     language: "Rust",
-    match_score: 88,
+    match_score: 83,
     match_reasons: ["Matched skill: Rust", "Beginner-friendly issue labeled good first issue"],
     explanation:
       "Straightforward Rust enhancement updating clap CLI error reporting and user guide documentation.",
     difficulty: "Beginner",
+    stars: 48000,
     is_mock: true,
     body: `### Problem
 When \`--config-path\` points to a non-existent file, the error message currently prints:
@@ -304,6 +309,7 @@ Hint: Check that the file exists, or specify a valid path with --config-path <FI
     explanation:
       "Builds on Tailwind compiler internals to format dynamic unit values across international locales.",
     difficulty: "Intermediate",
+    stars: 82000,
     is_mock: true,
     body: `### Summary
 Add a utility function for calculating and formatting decimal values in generated CSS units (rem, em, px, %) with arbitrary precision without floating-point inaccuracies (e.g. \`0.1 + 0.2 === 0.30000000000000004\`).

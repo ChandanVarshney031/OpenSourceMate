@@ -13,9 +13,14 @@ import {
   type ApiErrorResponse,
   type CompleteAnalysisResult,
   type ProgramsResponse,
+  type RepositoryDetails,
   type AuthUserStatus,
   type ExternalPrHistory,
 } from "../types/api";
+import {
+  createGeneratedApiClient,
+  type GeneratedRequestOptions,
+} from "../generated/client";
 
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
@@ -146,6 +151,42 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
       ? endpoint
       : `${baseUrl}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
 
+  if (userSignal?.aborted) {
+    throw userSignal.reason || new DOMException("The user aborted a request.", "AbortError");
+  }
+
+  // Excluded from production builds via compile-time NODE_ENV check.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (process.env.NEXT_PUBLIC_MOCK_API === "1" ||
+      process.env.NEXT_PUBLIC_MOCK_API === "true" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "1" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "true")
+  ) {
+    const { handleMockApiRequest } = await import("../mocks/handlers");
+    const mockRes = handleMockApiRequest(url, fetchOptions.method || "GET");
+    if (mockRes) {
+      if (mockRes.status >= 200 && mockRes.status < 300) {
+        return mockRes.body as T;
+      }
+      const errBody = mockRes.body as ApiErrorResponse | null;
+      throw new ApiClientError(
+        errBody?.error?.message ||
+          errBody?.detail ||
+          `Request failed with status ${mockRes.status}`,
+        mockRes.status,
+        errBody?.error?.code ||
+          (mockRes.status === 404
+            ? "NOT_FOUND"
+            : mockRes.status === 429
+              ? "RATE_LIMIT_EXCEEDED"
+              : "HTTP_ERROR"),
+        errBody?.reset_at || mockRes.headers["X-RateLimit-Reset"] || undefined,
+        errBody?.error?.details
+      );
+    }
+  }
+
   let attemptsLeft = retries;
 
   while (true) {
@@ -264,16 +305,30 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
   }
 }
 
+function getLegacyGeneratedClient(options?: RequestOptions) {
+  return createGeneratedApiClient(
+    <T>(endpoint: string, generatedInit?: GeneratedRequestOptions) =>
+      typedRequest<T>(endpoint, {
+        ...options,
+        ...generatedInit,
+      }),
+    { v1Prefix: "/api" }
+  );
+}
+
 /**
- * Fetches the GitHub developer profile for a given username.
+ * Fetches the GitHub developer profile for a given username via the generated OpenAPI client.
  */
 export async function fetchUserProfile(
   username: string,
   options?: RequestOptions & { refresh?: boolean }
 ): Promise<GitHubUserProfile> {
-  const clean = encodeURIComponent(username.trim());
-  const query = options?.refresh ? "?refresh=true" : "";
-  return typedRequest<GitHubUserProfile>(`/api/github/users/${clean}${query}`, options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiV1GithubUsersByUsername({
+    path: { username: username.trim() },
+    query: options?.refresh ? { refresh: true } : undefined,
+    signal: options?.signal,
+  }) as unknown as Promise<GitHubUserProfile>;
 }
 
 /**
@@ -341,10 +396,33 @@ export async function fetchPrograms(options?: RequestOptions): Promise<ProgramsR
 }
 
 /**
- * Fetches API health status and version information.
+ * Fetches cached repository details (description, stars, languages, last commit, open issues, CONTRIBUTING link)
+ * via the generated OpenAPI client.
+ */
+export async function fetchRepositoryDetails(
+  repository: string,
+  options?: RequestOptions & { refresh?: boolean }
+): Promise<RepositoryDetails> {
+  const parts = repository.trim().split("/").filter(Boolean);
+  const owner = parts[0];
+  const repo = parts[1];
+  if (!owner || !repo) {
+    throw new ApiClientError(`Invalid repository slug: "${repository}"`, 422, "VALIDATION_ERROR");
+  }
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiV1GithubReposByOwnerByRepo({
+    path: { owner, repo },
+    query: options?.refresh ? { refresh: true } : undefined,
+    signal: options?.signal,
+  }) as unknown as Promise<RepositoryDetails>;
+}
+
+/**
+ * Fetches API health status and version information via the generated OpenAPI client.
  */
 export async function fetchHealth(options?: RequestOptions): Promise<HealthResponse> {
-  return typedRequest<HealthResponse>("/api/health", options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiHealth({ signal: options?.signal }) as Promise<HealthResponse>;
 }
 
 export const checkApiHealth = fetchHealth;

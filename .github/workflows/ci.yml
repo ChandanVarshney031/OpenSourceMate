@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify generated OpenAPI client is up to date
+        run: npm run codegen:check
+
       - name: Check code formatting
         run: npm run format:check
 
@@ -193,7 +196,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Validate generated OpenAPI schema
-        run: python -m app.openapi_validation
+        run: python -m app.openapi_validation --verify-sync openapi.json
 
       - name: Lint with ruff
         run: ruff check .
