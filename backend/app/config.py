@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     # Optional. Raises GitHub rate limit from 60 to 5,000 requests/hour.
     github_token: str | None = None
+    # Optional base URL override for local mocked GitHub API load/integration testing.
+    github_api_base_url: str = "https://api.github.com"
 
     # Optional GitHub OAuth Sign-In (Issues #437 and #482)
     github_oauth_client_id: str | None = None
