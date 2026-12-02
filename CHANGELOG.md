@@ -7,7 +7,20 @@ All notable changes to OpenSourceMate are recorded here. The format follows
 
 ### Added
 
-- Security & Reliability: Parameter validation and sanitization returning 400 for malformed input, per-IP rate limiting on analyze endpoints returning 429 with `Retry-After` header, standard security headers (CSP, nosniff, framing, referrer), configurable frontend origin CORS, and unified JSON error schemas across all API responses.
+- Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
+- Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
+- Backend & Frontend: Repository recommendations ranked deterministically by skill overlap (#399). Added `backend/app/services/repo_recommendation_service.py` and `GET /api/matching/users/{username}/repositories`, reusing cached GitHub search and repository metadata responses (TTL + ETag) to stay within API limits while strictly excluding archived repositories. Added `RecommendedRepositoriesList` and `rankRepositoriesFromIssues` on the frontend showing open `good first issue` count, primary language, last activity, and direct links to matching issues (`docs/repository-recommendations.md`).
+
+- Frontend & UX: Responsive skeleton placeholders and progressive step feedback during profile analysis. Added `ProfileSkeleton`, `SkillsSkeleton`, and `IssuesSkeleton` matching final layout dimensions and container geometry to eliminate Cumulative Layout Shift (CLS) across light and dark themes. Added an accessible multi-step live region (`AnalysisProgressSteps` with `role="status"` and `aria-live="polite"`) displaying real-time progress through profile ingestion, technical skill detection, and issue matchmaking. Implemented synchronous duplicate-submission locking (`isAnalyzingRef`) and reactive button disabling (`disabled` and `aria-busy`) so clicking Analyze rapidly sends exactly one request, with full English and Hindi localization (`docs/loading-skeletons-and-progress.md`).
+
+- Frontend & i18n: Hindi internationalization (i18n) support with English fallback. Moved visible text across navigation, hero, profile analysis, skills, recommendations, how-it-works, offline banner, and footer into translation dictionaries (`frontend/messages/en.json` and `frontend/messages/hi.json`). Added an accessible `LanguageSwitcher` in the navbar with instant zero-reload language switching, `localStorage` persistence under `preferred_locale`, automated `document.documentElement.lang` synchronization, layout safety against longer Hindi text, untranslated technical terms, and a step-by-step guide in `docs/internationalization-i18n.md` for adding further languages.
+
+- Frontend & PWA: Progressive Web App offline caching and service worker (`frontend/public/sw.js`) that caches application shell assets, static bundles, and GitHub profile/recommendation results. Features automatic cache version invalidation upon new deployment, auto-restoration of the last analysis when opening offline, an accessible `OfflineBanner` component, and timestamp badges showing when cached results were fetched.
+
+- DevOps & Infrastructure: Dockerfiles for backend (Python 3.12 slim, non-root user `appuser`, healthcheck) and frontend (Node 22 alpine, non-root user `node`), root `docker-compose.yml` for one-command startup, and `/health` (liveness) plus `/ready` (readiness with GitHub reachability check and short timeout) endpoints (#425).
+- Frontend: Light, Dark, and System theme toggle in the navbar, default system preference detection with OS change listener, synchronous inline blocking script to prevent theme flash (FOUC) on load, persistent choice across reloads, and readable contrast across all components and charts.
+- Frontend: Repository Friendliness Score and badge on recommended issues, computing a deterministic 0–100 score from community signals (CONTRIBUTING guide, Code of Conduct, issue templates, README length, recent merged PRs) with an interactive breakdown popover and client-side caching to respect GitHub rate limits.
+
 - Frontend: Learning mode toggle and target skills picker to recommend and prioritize beginner-friendly issues in skills the user wants to learn next, with dedicated card explanations (#Issue).
 - Data: curated directory of welcoming open-source projects in `data/curated-projects.json` tagged with student and mentorship programs (GSoC, Outreachy, Hacktoberfest, LFX Mentorship), verifiable proof links, JSON schema, and a validation script (#298).
 - Tooling & Development: devcontainer configuration in `.devcontainer/devcontainer.json` and `.devcontainer/post-create.sh` for one-click GitHub Codespaces cloud development with Python 3.12, Node.js 22, automatic port forwarding (3000, 8000), and "Open in Codespaces" badges in `README.md` and `README.hi.md` (#264).
@@ -33,12 +46,15 @@ All notable changes to OpenSourceMate are recorded here. The format follows
   ids, OpenAPI docs under `/api/v1`, and LLM-written explanations for why an issue matches.
 - Tooling: ESLint, Prettier and pre-commit hooks, root development scripts, a welcome workflow for
   first-time contributors, a mock API (MSW) for the frontend, and a frontend test for the analyze flow.
+- Tooling: a PR title check that requires Conventional Commits titles (#176).
+- Tooling: a lychee link check for `README.md` and `docs/` on pull requests and weekly, with an ignore file (#185).
 - Tooling: a Security workflow (npm audit, pip-audit, Bandit and CodeQL) on pull requests and weekly, with a triage guide in `docs/security-scanning.md` (#198).
 - Tooling: a post-deployment smoke test workflow that checks the backend health endpoint and a profile and skill analysis, configured through repository variables (#199).
 - Backend: rule-based extraction of the skills an issue needs from its title, body and labels, driven by a keyword and alias dictionary in `app/data/issue_skill_keywords.json`, with hand-labelled `required_skills` in the evaluation set and a precision/recall script (#271).
 
 ### Changed
 
+- API documentation now requires opt-in in production, and request errors match the documented response schema (#440).
 - Improved GitHub profile card and username form validation.
 - TypeScript strict mode is on for the frontend.
 - Responsive layout and accessibility fixes across the app.

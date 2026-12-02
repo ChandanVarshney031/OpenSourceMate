@@ -131,104 +131,30 @@ def validate_github_username(username: str | None) -> str:
 
     clean = normalize_github_username(extracted)
     if not is_valid_github_username(clean):
-        raise InvalidUsernameError(username=clean)
-    return clean
+        raise InvalidUsernameError(username=username)
+    return clean.lower()
+
+
+SKILL_REGEX = re.compile(r"^[a-zA-Z0-9+#.\- ]{1,50}$")
 
 
 def is_valid_skill(skill: str | None) -> bool:
-    """Check if skill string satisfies validation rules (1-50 chars, alphanumeric and + # . - space)."""
+    """Check if a skill name satisfies standard naming conventions (1-50 chars, alphanumeric + symbols)."""
     if not skill or not isinstance(skill, str):
         return False
     clean = skill.strip()
+    if not clean or len(clean) > 50:
+        return False
     return bool(SKILL_REGEX.fullmatch(clean))
 
 
 def validate_skill(skill: str | None) -> str:
-    """Validate and sanitize a single skill string, raising HTTPException(400) if invalid."""
+    """Validate and return cleaned skill string, raising ValueError if invalid."""
     if not skill or not isinstance(skill, str):
-        raise HTTPException(
-            status_code=400,
-            detail="Skill name cannot be empty.",
-        )
+        raise ValueError("Skill name cannot be empty.")
     clean = skill.strip()
     if not is_valid_skill(clean):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid skill '{clean}'. Skills must be 1-50 characters containing letters, numbers, and allowed symbols (+, #, ., -, space).",
+        raise ValueError(
+            f"Invalid skill name '{skill}'. Must be 1-50 characters containing letters, numbers, +, #, ., -, or spaces."
         )
     return clean
-
-
-def sanitize_text_input(text: str | None, max_length: int = 100) -> str | None:
-    """Sanitize arbitrary text input, stripping null bytes, control characters, and bounding length."""
-    if text is None:
-        return None
-    # Strip null bytes and control chars except standard whitespace
-    cleaned = "".join(c for c in text if ord(c) >= 32 or c in ("\t", "\n", "\r"))
-    cleaned = cleaned.strip()
-    return cleaned[:max_length]
-
-
-def validate_query_param(
-    value: str | None,
-    name: str = "parameter",
-    max_length: int = 100,
-    allowed_pattern: str | None = None,
-) -> str | None:
-    """Validate query parameter against maximum length, illegal control characters, and regex pattern.
-    
-    Raises HTTPException(400) on validation failure.
-    """
-    if value is None:
-        return None
-    clean = value.strip()
-    if not clean:
-        return ""
-    if len(clean) > max_length:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Query parameter '{name}' exceeds maximum allowed length of {max_length} characters.",
-        )
-    # Check for null bytes or illegal control characters
-    if any(ord(c) < 32 and c not in ("\t", "\n", "\r") for c in clean):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Query parameter '{name}' contains illegal control characters.",
-        )
-    if allowed_pattern and not re.match(allowed_pattern, clean):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Query parameter '{name}' contains invalid characters.",
-        )
-    return clean
-
-
-def validate_limit(limit: int, min_val: int = 1, max_val: int = 100, name: str = "limit") -> int:
-    """Validate integer bounds, raising HTTPException(400) if out of range."""
-    if limit < min_val or limit > max_val:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Query parameter '{name}' must be between {min_val} and {max_val}.",
-        )
-    return limit
-
-
-def validate_repo_slug(repo: str | None) -> str:
-    """Validate and clean repository slug (e.g. 'owner/repo' or GitHub repository URL)."""
-    if not repo or not repo.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Repository parameter cannot be empty.",
-        )
-    clean = repo.strip()
-    if "github.com/" in clean:
-        parts = clean.split("github.com/")[-1].strip("/").split("/")
-        if len(parts) >= 2:
-            clean = f"{parts[0]}/{parts[1]}"
-    if not REPO_SLUG_REGEX.fullmatch(clean):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid repository slug '{clean}'. Expected 'owner/repo' format.",
-        )
-    return clean
-

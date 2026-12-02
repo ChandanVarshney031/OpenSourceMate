@@ -1,6 +1,7 @@
-from functools import lru_cache
 import json
-from typing import Any, Literal
+from functools import lru_cache
+from typing import Any
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     environment: str = "development"
     debug: bool | None = None
+    # Resolve with the environment: production docs require an explicit opt-in.
+    api_docs_enabled: bool | None = None
     secret_key: str = "dev-insecure-secret-key-change-in-production"
 
     # -------------------------------------------------------------------------
@@ -52,12 +55,27 @@ class Settings(BaseSettings):
     # Optional. Raises GitHub rate limit from 60 to 5,000 requests/hour.
     github_token: str | None = None
 
+    # Optional GitHub OAuth Sign-In (Issues #437 and #482)
+    github_oauth_client_id: str | None = None
+    github_oauth_client_secret: str | None = None
+    github_oauth_redirect_uri: str = "http://localhost:8000/api/auth/github/callback"
+    frontend_url: str = "http://localhost:3000"
+    oauth_session_ttl_seconds: int = 86400
+    # GitHub OAuth configuration for optional read-only user sign-in (Issue #482)
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    oauth_redirect_uri: str | None = "http://localhost:8000/api/auth/callback"
+    oauth_session_max_age_seconds: int = 86400
+
     # How long (in seconds) GitHub responses are cached in memory. 0 to disable.
     github_cache_ttl: int = 300
 
     # GitHub repository pagination configuration (Issue #129)
     # Maximum number of repository pages to fetch per user analysis.
     github_max_repo_pages: int = 3
+
+    # Concurrency limit for parallel repository details & manifest fetching (Issue #337)
+    github_concurrency_limit: int = 5
 
     # Items per page requested from GitHub API (maximum allowed by GitHub is 100).
     github_repos_per_page: int = 100
@@ -92,10 +110,11 @@ class Settings(BaseSettings):
     ai_model: str = "gpt-4o-mini"
 
     # -------------------------------------------------------------------------
-    # Logging Configuration
+    # Logging & Metrics Configuration (Issue #452)
     # -------------------------------------------------------------------------
     log_level: str = "INFO"
     log_json_format: bool = True
+    metrics_enabled: bool = False
 
     # -------------------------------------------------------------------------
     # Validators
@@ -118,7 +137,9 @@ class Settings(BaseSettings):
                 try:
                     parsed = json.loads(clean)
                     if isinstance(parsed, list):
-                        return [str(item).strip() for item in parsed if str(item).strip()]
+                        return [
+                            str(item).strip() for item in parsed if str(item).strip()
+                        ]
                 except json.JSONDecodeError:
                     pass
             return [item.strip() for item in clean.split(",") if item.strip()]
@@ -142,11 +163,16 @@ class Settings(BaseSettings):
         if self.debug is None:
             self.debug = False if is_prod else True
 
+        if self.api_docs_enabled is None:
+            self.api_docs_enabled = not is_prod
+
         # Resolve the HSTS default: on for production, off for local HTTP development
         if self.security_hsts_seconds is None:
             self.security_hsts_seconds = 31536000 if is_prod else 0
         if self.security_hsts_seconds < 0:
-            raise ValueError("SECURITY_HSTS_SECONDS must be 0 or a positive number of seconds.")
+            raise ValueError(
+                "SECURITY_HSTS_SECONDS must be 0 or a positive number of seconds."
+            )
 
         # 2. Strict production enforcement
         if is_prod:
