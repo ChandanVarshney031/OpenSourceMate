@@ -134,6 +134,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Contributing",
       items: [
+        "TRIAGE",
         "contributor-friendliness-check",
         "copywriting-guidelines",
         "external-merged-prs",
