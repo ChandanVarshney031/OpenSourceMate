@@ -38,6 +38,7 @@ OpenSourceMate एक AI-संचालित ओपन-सोर्स यो�
   - [2. फ्रंटएंड चलाएं (Run the frontend)](#2-फ्रंटएंड-चलाएं-run-the-frontend)
   - [3. बैकएंड चलाएं (Run the backend)](#3-बैकएंड-चलाएं-run-the-backend)
   - [बैकएंड टेस्ट चलाएं (Run the backend tests)](#बैकएंड-टेस्ट-चलाएं-run-the-backend-tests)
+- [🌐 होस्टिंग और डिप्लॉयमेंट (Hosting & Deployment)](docs/DEPLOYMENT.md)
 - [⚡ रूट डेवलपमेंट कमांड्स (Makefile & PowerShell)](#-रूट-डेवलपमेंट-कमांड्स-makefile--powershell)
 - [📡 API एंडपॉइंट्स और एरर हैंडलिंग (API Endpoints & Error Handling)](#-api-एंडपॉइंट्स-और-एरर-हैंडलिंग-api-endpoints--error-handling)
   - [हेल्थ चेक (Health Check)](#हेल्थ-चेक-health-check)
@@ -344,6 +345,12 @@ pytest --cov=app --cov-report=term-missing
 CI द्वारा न्यूनतम 80% कवरेज सीमा (coverage threshold) अनिवार्य की गई है।
 
 > बैकएंड सेटअप वर्तमान में निरंतर विकसित हो रहा है। प्रोजेक्ट के आगे बढ़ने के साथ अधिक विस्तृत सेटअप निर्देश और एनवायरनमेंट कॉन्फ़िगरेशन प्रलेखित किए जाएंगे।
+
+---
+
+## 🌐 होस्टिंग और डिप्लॉयमेंट (Hosting & Deployment)
+
+क्या आप **OpenSourceMate** का अपना इंस्टेंस होस्ट करना चाहते हैं? Vercel (फ्रंटएंड), Render / Railway (बैकएंड), Docker Compose, सभी आवश्यक एनवायरनमेंट वेरिएबल्स और **GitHub Token व CORS चेकलिस्ट** के लिए हमारी [Deployment & Self-Hosting Guide](docs/DEPLOYMENT.md) देखें।
 
 ---
 
