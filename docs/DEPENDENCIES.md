@@ -24,6 +24,7 @@ Backend dependencies are organized into three clear tiers:
 - All GitHub Actions across `.github/workflows/` are pinned to immutable 40-character commit SHAs (with inline version comments) to eliminate tag-mutability risks.
 - Dependabot (`.github/dependabot.yml`) generates weekly grouped update PRs for minor and patch versions across npm, pip, and github-actions ecosystems, capped at 5 open PRs.
 - Automated vulnerability scanning runs in CI via `pip-audit`, Bandit, CodeQL, and `npm audit`.
+- Licence compliance (`license-checker`, `pip-licenses`, deny list, and exception tracking) and CycloneDX SBOM generation run in [`.github/workflows/security.yml`](../.github/workflows/security.yml) and are documented in [Security Scanning](security-scanning.md).
 - Dependabot provides security alerts for known CVE vulnerabilities.
 
 ---
