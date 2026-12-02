@@ -121,7 +121,7 @@ describe("RecommendedIssuesList Component", () => {
     expect(screen.getByText("No issues match your filters")).toBeInTheDocument();
 
     // Click reset button
-    const resetBtn = screen.getByRole("button", { name: "Reset Filters" });
+    const resetBtn = screen.getByRole("button", { name: /clear filters|reset filters/i });
     fireEvent.click(resetBtn);
 
     // List is restored

@@ -516,7 +516,7 @@ export default function Home() {
 
   // Client-side filtering logic (Issue #47)
   const filteredRecommendations = useMemo(() => {
-    return rankedRecommendations.filter((rec) => {
+    const filtered = rankedRecommendations.filter((rec) => {
       if (!showHidden && hiddenIds.includes(hiddenIssueId(rec))) return false;
       if (
         languageFilter !== "all" &&
@@ -526,11 +526,27 @@ export default function Home() {
       }
 
       if (labelFilter === "good-first-issue") {
-        const hasGFI = rec.labels?.some((l) => l.toLowerCase().includes("good first issue"));
+        const hasGFI = rec.labels?.some(
+          (l) =>
+            l.toLowerCase().includes("good first") || l.toLowerCase().includes("good-first-issue")
+        );
         if (!hasGFI) return false;
       } else if (labelFilter === "help-wanted") {
-        const hasHW = rec.labels?.some((l) => l.toLowerCase().includes("help wanted"));
+        const hasHW = rec.labels?.some(
+          (l) => l.toLowerCase().includes("help wanted") || l.toLowerCase().includes("help-wanted")
+        );
         if (!hasHW) return false;
+      } else if (labelFilter !== "all") {
+        const hasLabel = rec.labels?.some((l) => l.toLowerCase() === labelFilter.toLowerCase());
+        if (!hasLabel) return false;
+      }
+
+      if (!matchesStarRange(rec, starRangeFilter)) {
+        return false;
+      }
+
+      if (!matchesActivity(rec, activityFilter)) {
+        return false;
       }
 
       if (selectedProgram) {
@@ -550,6 +566,23 @@ export default function Home() {
       }
 
       return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "newest") {
+        const dateA = new Date(a.created_at || 0).getTime();
+        const dateB = new Date(b.created_at || 0).getTime();
+        return dateB - dateA;
+      }
+      if (sortBy === "recently_updated") {
+        const dateA = new Date(a.updated_at || a.created_at || 0).getTime();
+        const dateB = new Date(b.updated_at || b.created_at || 0).getTime();
+        return dateB - dateA;
+      }
+      // Default: match_score
+      const scoreA = a.match_score ?? a.score ?? 0;
+      const scoreB = b.match_score ?? b.score ?? 0;
+      return scoreB - scoreA;
     });
   }, [
     rankedRecommendations,
@@ -635,6 +668,9 @@ export default function Home() {
   const resetFilters = () => {
     setLanguageFilter("all");
     setLabelFilter("all");
+    setStarRangeFilter("all");
+    setActivityFilter("all");
+    setSortBy("match_score");
     setMinScoreFilter(0);
     setSearchQuery("");
     handleProgramChange("");
@@ -1676,6 +1712,7 @@ export default function Home() {
                     {recommendations.length > 0 && (
                       <div className="flex flex-col items-end gap-2">
                         <span
+                          data-testid="result-count"
                           className={`text-xs sm:text-sm ${
                             theme === "dark" ? "text-gray-400" : "text-gray-600"
                           }`}
@@ -1956,6 +1993,88 @@ export default function Home() {
                           </select>
                         </div>
 
+                        {/* Stars filter dropdown */}
+                        <div>
+                          <label
+                            htmlFor="issue-stars-filter"
+                            className="block text-xs font-semibold text-gray-400"
+                          >
+                            Stars
+                          </label>
+                          <select
+                            id="issue-stars-filter"
+                            value={starRangeFilter}
+                            onChange={(e) => setStarRangeFilter(e.target.value)}
+                            aria-label="Filter issues by repository star range"
+                            className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+                              theme === "dark"
+                                ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
+                                : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
+                            }`}
+                          >
+                            <option value="all">All Star Counts</option>
+                            <option value="under-1k">&lt; 1,000 stars</option>
+                            <option value="1k-10k">1,000 - 10,000 stars</option>
+                            <option value="10k-50k">10,000 - 50,000 stars</option>
+                            <option value="50k-plus">50,000+ stars</option>
+                          </select>
+                        </div>
+
+                        {/* Last activity filter dropdown */}
+                        <div>
+                          <label
+                            htmlFor="issue-activity-filter"
+                            className="block text-xs font-semibold text-gray-400"
+                          >
+                            Last Activity
+                          </label>
+                          <select
+                            id="issue-activity-filter"
+                            value={activityFilter}
+                            onChange={(e) => setActivityFilter(e.target.value)}
+                            aria-label="Filter issues by last activity"
+                            className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+                              theme === "dark"
+                                ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
+                                : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
+                            }`}
+                          >
+                            <option value="all">Any time</option>
+                            <option value="7d">Past 7 days</option>
+                            <option value="30d">Past 30 days</option>
+                            <option value="90d">Past 90 days</option>
+                          </select>
+                        </div>
+
+                        {/* Sort by dropdown */}
+                        <div>
+                          <label
+                            htmlFor="issue-sort-by"
+                            className="block text-xs font-semibold text-gray-400"
+                          >
+                            Sort By
+                          </label>
+                          <select
+                            id="issue-sort-by"
+                            value={sortBy}
+                            onChange={(e) =>
+                              setSortBy(
+                                e.target.value as "match_score" | "newest" | "recently_updated"
+                              )
+                            }
+                            aria-label="Sort recommendations"
+                            className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+                              theme === "dark"
+                                ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
+                                : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
+                            }`}
+                          >
+                            <option value="match_score">Match Score (Highest)</option>
+                            <option value="newest">Newest</option>
+                            <option value="recently_updated">Recently Updated</option>
+                          </select>
+                        </div>
+
                         {/* Minimum match score selector */}
                         <div>
                           <label
@@ -2025,6 +2144,7 @@ export default function Home() {
                     recommendations.length > 0 &&
                     filteredRecommendations.length === 0 && (
                       <div
+                        data-testid="filter-empty-state"
                         className={`mt-8 rounded-2xl border border-dashed p-8 text-center ${
                           theme === "dark" ? "border-white/10" : "border-gray-300"
                         }`}
@@ -2051,6 +2171,7 @@ export default function Home() {
                         </p>
                         <button
                           type="button"
+                          data-testid="clear-filters-button"
                           onClick={resetFilters}
                           className="mt-4 inline-flex items-center rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                         >
