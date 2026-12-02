@@ -113,6 +113,7 @@ const sidebars: SidebarsConfig = {
       label: "Operations and Deployment",
       items: [
         "auto-labeler",
+        "load-testing",
         "mock-api",
         "storybook-setup",
         "smoke-test",
