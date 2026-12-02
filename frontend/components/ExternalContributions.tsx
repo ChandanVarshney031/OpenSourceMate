@@ -1,21 +1,10 @@
 "use client";
 
 import { memo } from "react";
+import TimeAgo from "./TimeAgo";
+import type { ExternalPrHistory } from "../types/api";
 
-export interface ExternalPrHistory {
-  username: string;
-  total_merged_prs: number;
-  repositories_count: number;
-  top_repositories: Array<{ repository: string; count: number }>;
-  recent_prs: Array<{
-    id: number;
-    title: string;
-    html_url: string;
-    repository: string;
-    created_at: string;
-    closed_at?: string;
-  }>;
-}
+export type { ExternalPrHistory };
 
 export interface ExternalContributionsProps {
   data: ExternalPrHistory | null;
@@ -35,6 +24,7 @@ export const ExternalContributions = memo(function ExternalContributions({
   if (loading) {
     return (
       <div
+        data-testid="external-contributions-loading"
         className={`rounded-2xl border p-5 sm:p-6 animate-pulse ${
           isDark ? "border-white/10 bg-white/[0.02]" : "border-gray-200 bg-white shadow-sm"
         } ${className}`}
@@ -45,17 +35,27 @@ export const ExternalContributions = memo(function ExternalContributions({
     );
   }
 
+  // Handle users with zero activity / no contributions with a friendly, encouraging message (Issue #436)
   if (!data || data.total_merged_prs === 0) {
     return (
       <div
+        data-testid="external-contributions-zero-state"
         className={`rounded-2xl border p-5 sm:p-6 transition-colors ${
           isDark ? "border-white/10 bg-white/[0.02]" : "border-gray-200 bg-white shadow-sm"
         } ${className}`}
       >
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold tracking-tight sm:text-base">
-            Open-Source Contributions
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold tracking-tight sm:text-base">
+              Open-Source Contributions
+            </h3>
+            <span
+              data-testid="contributor-tier-badge"
+              className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-300"
+            >
+              🌱 Newcomer
+            </span>
+          </div>
           <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-2.5 py-0.5 text-xs text-purple-300">
             0 Merged PRs
           </span>
@@ -68,31 +68,77 @@ export const ExternalContributions = memo(function ExternalContributions({
     );
   }
 
+  const isExperienced = (data.contributor_tier === "experienced") || data.total_merged_prs >= 3;
+
   return (
     <div
+      data-testid="external-contributions-container"
       className={`rounded-2xl border p-5 sm:p-6 transition-colors ${
         isDark ? "border-white/10 bg-white/[0.02]" : "border-gray-200 bg-white shadow-sm"
       } ${className}`}
     >
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
         <div>
-          <h3 className="text-sm font-semibold tracking-tight sm:text-base">
-            External Open-Source Impact
-          </h3>
-          <p className={`text-xs ${isDark ? "text-gray-400" : "text-gray-600"}`}>
-            Merged pull requests authored in repositories outside @{data.username}
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold tracking-tight sm:text-base">
+              External Open-Source Impact
+            </h3>
+            {/* Contributor Tier Badge: Newcomer vs Experienced Contributor (Issue #436) */}
+            <span
+              data-testid="contributor-tier-badge"
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${
+                isExperienced
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-blue-500/30 bg-blue-500/10 text-blue-300"
+              }`}
+            >
+              {isExperienced ? "⭐ Experienced Contributor" : "🌱 Newcomer"}
+            </span>
+          </div>
+
+          <p className={`text-xs mt-1 ${isDark ? "text-gray-400" : "text-gray-600"}`}>
+            Merged pull requests authored in external repositories
+            {data.first_contribution_date && (
+              <>
+                {" • "}
+                <span>
+                  First contribution:{" "}
+                  <TimeAgo
+                    date={data.first_contribution_date}
+                    className="font-medium underline decoration-dotted decoration-gray-500/50 underline-offset-2"
+                  />
+                </span>
+              </>
+            )}
           </p>
         </div>
-        <div className="text-right">
-          <span className="text-2xl font-bold tracking-tight text-purple-400">
-            {data.total_merged_prs}
-          </span>
-          <div className="text-[10px] uppercase font-semibold opacity-70">Merged PRs</div>
+
+        {/* Counts match public GitHub data */}
+        <div className="flex items-center gap-4 sm:gap-6 self-start sm:self-auto">
+          <div className="text-left sm:text-right">
+            <span
+              data-testid="merged-prs-count"
+              className="text-2xl font-bold tracking-tight text-purple-400"
+            >
+              {data.total_merged_prs}
+            </span>
+            <div className="text-[10px] uppercase font-semibold opacity-70">Merged PRs</div>
+          </div>
+
+          <div className="text-left sm:text-right">
+            <span
+              data-testid="repositories-contributed-count"
+              className="text-2xl font-bold tracking-tight text-blue-400"
+            >
+              {data.repositories_count}
+            </span>
+            <div className="text-[10px] uppercase font-semibold opacity-70">Repositories</div>
+          </div>
         </div>
       </div>
 
-      {data.top_repositories.length > 0 && (
-        <div>
+      {data.top_repositories && data.top_repositories.length > 0 && (
+        <div className="mt-3 pt-3 border-t border-white/5">
           <div className="text-xs font-semibold uppercase tracking-wider opacity-80 mb-2">
             Contributed Repositories
           </div>

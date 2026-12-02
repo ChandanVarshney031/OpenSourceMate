@@ -3,12 +3,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { IssueRecommendation } from "../types/api";
 import IssueCard from "./IssueCard";
+import RepositoryDetailsDrawer from "./RepositoryDetailsDrawer";
 import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
 import { rankIssuesForLearningMode, COMMON_TARGET_SKILLS } from "../utils/learningMode";
 import { issueMatchesProgram } from "../utils/programs";
 import ProgramSelector from "./ProgramSelector";
 import ExportMenu from "./ExportMenu";
+import PrintReportButton from "./PrintReportButton";
 import {
   exportRecommendationsData,
   type ExportFormat as RecExportFormat,
@@ -41,6 +43,10 @@ export default function RecommendedIssuesList({
   // Learning mode states
   const [isLearningMode, setIsLearningMode] = useState<boolean>(initialLearningMode);
   const [targetSkills, setTargetSkills] = useState<string[]>(initialTargetSkills);
+
+  // Repository details drawer state (Issue #444)
+  const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
+  const [drawerTrigger, setDrawerTrigger] = useState<HTMLElement | null>(null);
 
   // Filter states (restore keyword search from URL ?q= on mount)
   const [searchQuery, setSearchQuery] = useState(() => {
@@ -224,31 +230,37 @@ export default function RecommendedIssuesList({
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <ExportMenu
-            onExport={(fmt) => {
-              const activeFilters: ActiveFilters = {
-                language: languageFilter,
-                label: labelFilter,
-                difficulty: difficultyFilter,
-                minScore: minScoreFilter,
-                program: activeProgram,
-                searchQuery: searchQuery,
-                learningMode: isLearningMode,
-                targetSkills: targetSkills,
-              };
-              exportRecommendationsData(
-                {
-                  username,
-                  filters: activeFilters,
-                  issues: filteredIssues,
-                },
-                fmt as RecExportFormat
-              );
-            }}
-            disabled={filteredIssues.length === 0}
-            label="Export Issues"
-            ariaLabel="Export recommendations as CSV, Markdown or JSON"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportMenu
+              onExport={(fmt) => {
+                const activeFilters: ActiveFilters = {
+                  language: languageFilter,
+                  label: labelFilter,
+                  difficulty: difficultyFilter,
+                  minScore: minScoreFilter,
+                  program: activeProgram,
+                  searchQuery: searchQuery,
+                  learningMode: isLearningMode,
+                  targetSkills: targetSkills,
+                };
+                exportRecommendationsData(
+                  {
+                    username,
+                    filters: activeFilters,
+                    issues: filteredIssues,
+                  },
+                  fmt as RecExportFormat
+                );
+              }}
+              disabled={filteredIssues.length === 0}
+              label="Export Issues"
+              ariaLabel="Export recommendations as CSV, Markdown or JSON"
+            />
+            <PrintReportButton
+              theme={theme}
+              reportTitle={`OpenSourceMate Recommendations - @${username || "user"}`}
+            />
+          </div>
           {hasIssues && (
             <div className={`text-xs sm:text-sm ${isDark ? "text-gray-400" : "text-gray-500"}`}>
               Showing {filteredIssues.length} of {issues.length} issues
@@ -640,10 +652,23 @@ export default function RecommendedIssuesList({
               isHidden={isHidden(issue)}
               onHide={() => hideIssue(issue)}
               onRestore={() => restoreIssue(issue)}
+              onOpenRepoDetails={(repo, trigger) => {
+                setDrawerTrigger(trigger);
+                setSelectedRepo(repo);
+              }}
             />
           ))}
         </div>
       )}
+
+      {/* Repository Details Side Drawer (Issue #444) */}
+      <RepositoryDetailsDrawer
+        repository={selectedRepo}
+        isOpen={Boolean(selectedRepo)}
+        onClose={() => setSelectedRepo(null)}
+        theme={theme}
+        triggerElement={drawerTrigger}
+      />
     </section>
   );
 }

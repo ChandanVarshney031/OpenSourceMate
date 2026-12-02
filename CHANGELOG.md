@@ -7,7 +7,11 @@ All notable changes to OpenSourceMate are recorded here. The format follows
 
 ### Added
 
-- Recommendations: Nearby skills recommendation with issue unlock counts (#401). Configured related skills mappings (e.g. JavaScript to TypeScript, Python to FastAPI) in `frontend/data/skills_to_learn.json` and `backend/app/data/related_skills.json`, displaying the top 3 suggestions ranked by additional open issues unlocked (`+X issues unlocked`). Ensures strict exclusion of already-acquired skills, config-only relationship additions, dedicated backend endpoints under `/api/matching/skill-unlocks`, an informative empty-state message for users without detected skills, and contribution docs in `docs/skills-to-learn.md`.
+- Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
+- Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
+- Backend & Frontend: Repository recommendations ranked deterministically by skill overlap (#399). Added `backend/app/services/repo_recommendation_service.py` and `GET /api/matching/users/{username}/repositories`, reusing cached GitHub search and repository metadata responses (TTL + ETag) to stay within API limits while strictly excluding archived repositories. Added `RecommendedRepositoriesList` and `rankRepositoriesFromIssues` on the frontend showing open `good first issue` count, primary language, last activity, and direct links to matching issues (`docs/repository-recommendations.md`).
+
+- Frontend & UX: Responsive skeleton placeholders and progressive step feedback during profile analysis. Added `ProfileSkeleton`, `SkillsSkeleton`, and `IssuesSkeleton` matching final layout dimensions and container geometry to eliminate Cumulative Layout Shift (CLS) across light and dark themes. Added an accessible multi-step live region (`AnalysisProgressSteps` with `role="status"` and `aria-live="polite"`) displaying real-time progress through profile ingestion, technical skill detection, and issue matchmaking. Implemented synchronous duplicate-submission locking (`isAnalyzingRef`) and reactive button disabling (`disabled` and `aria-busy`) so clicking Analyze rapidly sends exactly one request, with full English and Hindi localization (`docs/loading-skeletons-and-progress.md`).
 
 - Frontend & i18n: Hindi internationalization (i18n) support with English fallback. Moved visible text across navigation, hero, profile analysis, skills, recommendations, how-it-works, offline banner, and footer into translation dictionaries (`frontend/messages/en.json` and `frontend/messages/hi.json`). Added an accessible `LanguageSwitcher` in the navbar with instant zero-reload language switching, `localStorage` persistence under `preferred_locale`, automated `document.documentElement.lang` synchronization, layout safety against longer Hindi text, untranslated technical terms, and a step-by-step guide in `docs/internationalization-i18n.md` for adding further languages.
 
@@ -42,6 +46,7 @@ All notable changes to OpenSourceMate are recorded here. The format follows
   ids, OpenAPI docs under `/api/v1`, and LLM-written explanations for why an issue matches.
 - Tooling: ESLint, Prettier and pre-commit hooks, root development scripts, a welcome workflow for
   first-time contributors, a mock API (MSW) for the frontend, and a frontend test for the analyze flow.
+- Tooling: a PR title check that requires Conventional Commits titles (#176).
 - Tooling: a lychee link check for `README.md` and `docs/` on pull requests and weekly, with an ignore file (#185).
 - Tooling: a Security workflow (npm audit, pip-audit, Bandit and CodeQL) on pull requests and weekly, with a triage guide in `docs/security-scanning.md` (#198).
 - Tooling: a post-deployment smoke test workflow that checks the backend health endpoint and a profile and skill analysis, configured through repository variables (#199).
@@ -49,6 +54,7 @@ All notable changes to OpenSourceMate are recorded here. The format follows
 
 ### Changed
 
+- API documentation now requires opt-in in production, and request errors match the documented response schema (#440).
 - Improved GitHub profile card and username form validation.
 - TypeScript strict mode is on for the frontend.
 - Responsive layout and accessibility fixes across the app.
