@@ -165,6 +165,9 @@ async def get_matched_issues(
                 language=skill,
                 label="good first issue",
                 per_page=10,
+                skip_assigned=skip_assigned,
+                skip_archived=skip_archived,
+                max_repo_inactive_days=max_repo_inactive_days,
             )
 
             found_issues.extend(result["issues"])

@@ -420,17 +420,17 @@ GITHUB_TOKEN=ghp_yourToken opensourcemate recommend octocat
 
 For developer convenience, common tasks can be run directly from the repository root using `make` (macOS/Linux) or the PowerShell helper script (Windows):
 
-| Task | macOS / Linux (`make`) | Windows PowerShell (`.\scripts\dev.ps1`) |
-|---|---|---|
-| **Install all dependencies** | `make install` | `.\scripts\dev.ps1 install` |
-| **Run frontend dev server** | `make dev-frontend` | `.\scripts\dev.ps1 dev-frontend` |
-| **Run backend dev server** | `make dev-backend` | `.\scripts\dev.ps1 dev-backend` |
-| **Run all linters** | `make lint` | `.\scripts\dev.ps1 lint` |
-| **Run code formatters** | `make format` | `.\scripts\dev.ps1 format` |
-| **Run all tests** | `make test` | `.\scripts\dev.ps1 test` |
-| **Run backend tests** | `make test-backend` | `.\scripts\dev.ps1 test-backend` |
-| **Run frontend tests** | `make test-frontend` | `.\scripts\dev.ps1 test-frontend` |
-| **Clean cache files** | `make clean` | `.\scripts\dev.ps1 clean` |
+| Task                         | macOS / Linux (`make`) | Windows PowerShell (`.\scripts\dev.ps1`) |
+| ---------------------------- | ---------------------- | ---------------------------------------- |
+| **Install all dependencies** | `make install`         | `.\scripts\dev.ps1 install`              |
+| **Run frontend dev server**  | `make dev-frontend`    | `.\scripts\dev.ps1 dev-frontend`         |
+| **Run backend dev server**   | `make dev-backend`     | `.\scripts\dev.ps1 dev-backend`          |
+| **Run all linters**          | `make lint`            | `.\scripts\dev.ps1 lint`                 |
+| **Run code formatters**      | `make format`          | `.\scripts\dev.ps1 format`               |
+| **Run all tests**            | `make test`            | `.\scripts\dev.ps1 test`                 |
+| **Run backend tests**        | `make test-backend`    | `.\scripts\dev.ps1 test-backend`         |
+| **Run frontend tests**       | `make test-frontend`   | `.\scripts\dev.ps1 test-frontend`        |
+| **Clean cache files**        | `make clean`           | `.\scripts\dev.ps1 clean`                |
 
 ---
 
@@ -507,6 +507,7 @@ All error responses across all API endpoints return a standardized JSON structur
 ```
 
 Common error codes:
+
 - `INVALID_USERNAME` (HTTP 400): Username violates GitHub format constraints.
 - `NOT_FOUND` (HTTP 404): Requested GitHub user or resource not found.
 - `VALIDATION_ERROR` (HTTP 422): Request parameters or body payload failed schema validation.
@@ -545,7 +546,7 @@ To configure your local environment:
 2. **Copy `frontend/.env.example` to `frontend/.env.local`:**
    - Windows (PowerShell): `Copy-Item frontend\.env.example frontend\.env.local`
    - macOS / Linux: `cp frontend/.env.example frontend/.env.local`
-   *(Note: Next.js loads environment variables from `.env`, `.env.development`, and `.env.local`. For local development, copying to `.env.local` is recommended because it takes precedence and is excluded from source control by default).*
+     _(Note: Next.js loads environment variables from `.env`, `.env.development`, and `.env.local`. For local development, copying to `.env.local` is recommended because it takes precedence and is excluded from source control by default)._
 3. **Replace placeholder values with your own credentials:**
    - Edit the newly created `.env` files and replace placeholder values with your own API keys or tokens (e.g., `GITHUB_TOKEN` for higher rate limits or `AI_API_KEY` for AI analysis).
 4. **Configure the correct backend API URL:**
@@ -581,6 +582,7 @@ To configure your local environment:
 | `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Dev: No, Prod: **Yes** | Base URL of the FastAPI backend server accessed by the Next.js frontend. Safe default: `http://localhost:8000`. In production, set to your deployed backend API URL. |
 
 > **Framework & Dev/Prod Notes:**
+>
 > - The backend is implemented in **FastAPI** using Pydantic Settings, not Django. Django-specific settings are not used.
 > - In **development** (`ENVIRONMENT=development`), `DEBUG` defaults to `True` and an insecure default `SECRET_KEY` is allowed so developers can run `uvicorn app.main:app --reload` immediately without configuration.
 > - In **production** (`ENVIRONMENT=production`), the application enforces strict production invariants: `DEBUG` must be `False`, and `SECRET_KEY` must be a high-entropy string of at least 16 characters. If `SECRET_KEY` is unset, empty, or using the default key, the application **fails loudly on startup** with a descriptive `ValueError`.
