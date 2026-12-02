@@ -295,6 +295,14 @@ export default function RecommendedIssuesList({
     setSearchQuery("");
   };
 
+  const handleExport = (format: IssueExportFormat) => {
+    if (onExport) {
+      onExport(format, filteredIssues);
+    } else {
+      exportRecommendedIssues(filteredIssues, format, { username });
+    }
+  };
+
   const hasIssues = issues.length > 0;
   const isDemo = isMock || issues.some((i) => i.is_mock);
 
@@ -307,7 +315,7 @@ export default function RecommendedIssuesList({
       }`}
     >
       {/* Header section */}
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <div className="flex items-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-purple-400 sm:text-sm">

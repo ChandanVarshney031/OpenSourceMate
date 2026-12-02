@@ -41,7 +41,7 @@ import OnboardingTour, { ONBOARDING_TOUR_STORAGE_KEY } from "../components/Onboa
 import { issueMatchesProgram } from "../utils/programs";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
 import { getMockRecommendedIssues } from "../data/mockIssues";
-import { rankIssuesForLearningMode, COMMON_TARGET_SKILLS } from "../utils/learningMode";
+import { exportRecommendedIssues, type IssueExportFormat } from "../utils/exportIssues";
 import {
   type GitHubUserProfile as Profile,
   type SkillItem as Skill,
@@ -489,6 +489,12 @@ export default function Home() {
     };
 
     exportAnalysisData(payload, format);
+  };
+
+  const handleExportIssues = (format: IssueExportFormat) => {
+    exportRecommendedIssues(filteredRecommendations, format, {
+      username: profile?.username || username,
+    });
   };
 
   // Dynamic language options extracted from recommendations
