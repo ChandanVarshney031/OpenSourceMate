@@ -17,6 +17,10 @@ import {
   type AuthUserStatus,
   type ExternalPrHistory,
 } from "../types/api";
+import {
+  createGeneratedApiClient,
+  type GeneratedRequestOptions,
+} from "../generated/client";
 
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
@@ -265,16 +269,30 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
   }
 }
 
+function getLegacyGeneratedClient(options?: RequestOptions) {
+  return createGeneratedApiClient(
+    <T>(endpoint: string, generatedInit?: GeneratedRequestOptions) =>
+      typedRequest<T>(endpoint, {
+        ...options,
+        ...generatedInit,
+      }),
+    { v1Prefix: "/api" }
+  );
+}
+
 /**
- * Fetches the GitHub developer profile for a given username.
+ * Fetches the GitHub developer profile for a given username via the generated OpenAPI client.
  */
 export async function fetchUserProfile(
   username: string,
   options?: RequestOptions & { refresh?: boolean }
 ): Promise<GitHubUserProfile> {
-  const clean = encodeURIComponent(username.trim());
-  const query = options?.refresh ? "?refresh=true" : "";
-  return typedRequest<GitHubUserProfile>(`/api/github/users/${clean}${query}`, options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiV1GithubUsersByUsername({
+    path: { username: username.trim() },
+    query: options?.refresh ? { refresh: true } : undefined,
+    signal: options?.signal,
+  }) as unknown as Promise<GitHubUserProfile>;
 }
 
 /**
@@ -342,27 +360,33 @@ export async function fetchPrograms(options?: RequestOptions): Promise<ProgramsR
 }
 
 /**
- * Fetches cached repository details (description, stars, languages, last commit, open issues, CONTRIBUTING link).
+ * Fetches cached repository details (description, stars, languages, last commit, open issues, CONTRIBUTING link)
+ * via the generated OpenAPI client.
  */
 export async function fetchRepositoryDetails(
   repository: string,
   options?: RequestOptions & { refresh?: boolean }
 ): Promise<RepositoryDetails> {
   const parts = repository.trim().split("/").filter(Boolean);
-  if (parts.length < 2) {
+  const owner = parts[0];
+  const repo = parts[1];
+  if (!owner || !repo) {
     throw new ApiClientError(`Invalid repository slug: "${repository}"`, 422, "VALIDATION_ERROR");
   }
-  const owner = encodeURIComponent(parts[0]);
-  const repo = encodeURIComponent(parts[1]);
-  const query = options?.refresh ? "?refresh=true" : "";
-  return typedRequest<RepositoryDetails>(`/api/github/repos/${owner}/${repo}${query}`, options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiV1GithubReposByOwnerByRepo({
+    path: { owner, repo },
+    query: options?.refresh ? { refresh: true } : undefined,
+    signal: options?.signal,
+  }) as unknown as Promise<RepositoryDetails>;
 }
 
 /**
- * Fetches API health status and version information.
+ * Fetches API health status and version information via the generated OpenAPI client.
  */
 export async function fetchHealth(options?: RequestOptions): Promise<HealthResponse> {
-  return typedRequest<HealthResponse>("/api/health", options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiHealth({ signal: options?.signal }) as Promise<HealthResponse>;
 }
 
 export const checkApiHealth = fetchHealth;
