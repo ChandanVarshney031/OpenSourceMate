@@ -10,6 +10,9 @@ import httpx
 
 from app.cache import TTLCache, cache
 from app.config import get_settings
+from app.services.auth_service import get_current_user_token as get_encrypted_user_token
+from app.services.session_service import get_current_user_token
+from app.services.metrics_service import get_metrics_collector
 from app.utils.logging import get_logger, sanitize_sensitive_data
 
 logger = get_logger("app.services.github")
@@ -138,12 +141,18 @@ async def github_get(
     etag_cache_key = f"{url}?{param_str}" if param_str else url
 
     request_headers: dict[str, str] = {}
+    user_token = get_encrypted_user_token() or get_current_user_token()
+    if user_token:
+        request_headers["Authorization"] = f"Bearer {user_token}"
+
     cached_etag_entry = cache.get_etag(etag_cache_key) if use_etag else None
     if cached_etag_entry:
         etag_val, cached_body = cached_etag_entry
         request_headers["If-None-Match"] = etag_val
 
+
     for attempt in range(1, max_retries + 1):
+        call_start = time.perf_counter()
         try:
             logger.debug(
                 f"Calling external GitHub API: {url} (attempt {attempt}/{max_retries})",
@@ -162,6 +171,29 @@ async def github_get(
                 url,
                 params=params,
                 headers=request_headers if request_headers else None,
+            )
+            call_duration_ms = round((time.perf_counter() - call_start) * 1000, 2)
+            remaining_header = response.headers.get("X-RateLimit-Remaining")
+            remaining_val = int(remaining_header) if remaining_header and remaining_header.isdigit() else None
+
+            # Log GitHub response summary including duration and rate limit remaining
+            logger.info(
+                f"GitHub API {response.status_code} on {url} in {call_duration_ms}ms (remaining rate limit: {remaining_header})",
+                extra={
+                    "structured_data": {
+                        "event": "github_api_response",
+                        "url": url,
+                        "status_code": response.status_code,
+                        "duration_ms": call_duration_ms,
+                        "rate_limit_remaining": remaining_val,
+                    }
+                },
+            )
+
+            # Record call in metrics collector
+            get_metrics_collector().record_github_call(
+                duration_ms=call_duration_ms,
+                remaining_rate_limit=remaining_val,
             )
 
             # Handle 304 Not Modified: GitHub rate limit was NOT consumed!
@@ -200,6 +232,11 @@ async def github_get(
 
             # Check rate limiting first
             if _is_rate_limited(response):
+                get_metrics_collector().record_github_call(
+                    duration_ms=call_duration_ms,
+                    remaining_rate_limit=0,
+                    error_type="rate_limit",
+                )
                 logger.warning(
                     f"GitHub API rate limit exceeded on {url}",
                     extra={
@@ -250,6 +287,10 @@ async def github_get(
                             }
                         },
                     )
+                    get_metrics_collector().record_github_call(
+                        duration_ms=round((time.perf_counter() - call_start) * 1000, 2),
+                        error_type="upstream_5xx",
+                    )
                     raise GitHubUpstreamError(url, response.status_code, response.text)
 
             return response
@@ -269,6 +310,10 @@ async def github_get(
                 delay = backoff_factor * (2 ** (attempt - 1))
                 await asyncio.sleep(delay)
                 continue
+            get_metrics_collector().record_github_call(
+                duration_ms=round((time.perf_counter() - call_start) * 1000, 2),
+                error_type="timeout",
+            )
             raise GitHubTimeoutError(url, settings.github_read_timeout) from exc
 
         except httpx.NetworkError as exc:
@@ -540,25 +585,58 @@ async def get_repository_details(
     repositories: list[dict],
     limit: int = MAX_DETAIL_REPOSITORIES,
     refresh: bool = False,
+    concurrency_limit: int | None = None,
 ) -> dict[str, dict]:
     """Languages and dependencies for the most recently updated non-fork repos.
 
+    Fetches repositories in parallel bounded by an asyncio.Semaphore concurrency limit
+    to reduce overall latency while preventing GitHub secondary rate limiting.
     Only `limit` repos are looked at so a large profile stays inside the GitHub
     rate limit. Anything that fails is skipped; the skill list then falls back to
     the main language and topics for that repo.
     """
     candidates = [r for r in repositories if not r.get("fork") and r.get("full_name")]
     candidates.sort(key=lambda r: r.get("updated_at") or "", reverse=True)
+    target_repos = candidates[:limit]
 
-    details = {}
+    if not target_repos:
+        return {}
 
-    for repository in candidates[:limit]:
-        try:
-            details[repository["full_name"]] = await _fetch_repo_details(
-                repository["full_name"], refresh=refresh
-            )
-        except (GitHubRateLimitError, httpx.HTTPError):
-            continue
+    settings = get_settings()
+    max_concurrency = max(
+        1,
+        concurrency_limit
+        if concurrency_limit is not None
+        else getattr(settings, "github_concurrency_limit", 5),
+    )
+    semaphore = asyncio.Semaphore(max_concurrency)
+
+    async def _fetch_with_semaphore(repo: dict) -> tuple[str, dict | None]:
+        full_name = repo["full_name"]
+        async with semaphore:
+            try:
+                repo_details = await _fetch_repo_details(full_name, refresh=refresh)
+                return full_name, repo_details
+            except (GitHubRateLimitError, httpx.HTTPError, Exception) as exc:
+                logger.warning(
+                    f"Failed to fetch repository details for {full_name}: {exc}",
+                    extra={
+                        "structured_data": {
+                            "event": "repo_detail_fetch_failed",
+                            "repo": full_name,
+                            "error": str(exc),
+                        }
+                    },
+                )
+                return full_name, None
+
+    tasks = [_fetch_with_semaphore(repo) for repo in target_repos]
+    results = await asyncio.gather(*tasks, return_exceptions=False)
+
+    details: dict[str, dict] = {}
+    for full_name, repo_details in results:
+        if repo_details is not None:
+            details[full_name] = repo_details
 
     return details
 
@@ -658,8 +736,12 @@ async def fetch_merged_external_pull_requests(
         "order": "desc",
     }
 
+    from app.services.auth_service import get_current_user_token
+    user_token = get_current_user_token()
+    req_headers = {"Authorization": f"Bearer {user_token}"} if user_token else None
+
     try:
-        response = await client.get(url, params=params)
+        response = await client.get(url, params=params, headers=req_headers)
     except httpx.RequestError as exc:
         logger.error(
             "Failed network call fetching merged PRs for %s: %s", clean_user, exc
@@ -680,6 +762,8 @@ async def fetch_merged_external_pull_requests(
             "repositories_count": 0,
             "top_repositories": [],
             "recent_prs": [],
+            "first_contribution_date": None,
+            "contributor_tier": "newcomer",
         }
 
     response.raise_for_status()
@@ -689,6 +773,7 @@ async def fetch_merged_external_pull_requests(
 
     repo_counts: dict[str, int] = {}
     recent_prs = []
+    first_date: str | None = None
 
     for item in items:
         repo_url = item.get("repository_url", "")
@@ -697,14 +782,21 @@ async def fetch_merged_external_pull_requests(
         repo_name = f"{parts[-2]}/{parts[-1]}" if len(parts) >= 2 else "external/repo"
 
         repo_counts[repo_name] = repo_counts.get(repo_name, 0) + 1
+        item_created = item.get("created_at")
+        item_closed = item.get("closed_at")
+        contrib_date = item_closed or item_created
+        if contrib_date:
+            if first_date is None or contrib_date < first_date:
+                first_date = contrib_date
+
         recent_prs.append(
             {
                 "id": item.get("id"),
                 "title": item.get("title"),
                 "html_url": item.get("html_url"),
                 "repository": repo_name,
-                "created_at": item.get("created_at"),
-                "closed_at": item.get("closed_at"),
+                "created_at": item_created,
+                "closed_at": item_closed,
             }
         )
 
@@ -717,13 +809,145 @@ async def fetch_merged_external_pull_requests(
         reverse=True,
     )
 
+    # Determine contributor tier: newcomer vs experienced contributor (Issue #436)
+    contributor_tier = "experienced" if total_count >= 3 else "newcomer"
+
     result = {
         "username": clean_user,
         "total_merged_prs": total_count,
         "repositories_count": len(repo_counts),
         "top_repositories": sorted_repos[:10],
         "recent_prs": recent_prs[:5],
+        "first_contribution_date": first_date,
+        "contributor_tier": contributor_tier,
     }
 
     cache.set(cache_key, result, ttl=900)
+    return result
+
+
+async def get_single_repository_details(
+    owner: str,
+    repo: str,
+    refresh: bool = False,
+) -> dict[str, Any] | None:
+    """Fetch and cache detailed metadata for a single repository (Issue #444).
+
+    Retrieves description, stars, main languages, last commit date, open issue count,
+    and CONTRIBUTING guide link when present. Uses TTL caching and GitHub ETag
+    conditional requests to respect rate limits.
+    """
+    full_name = f"{owner.strip()}/{repo.strip()}"
+    cache_key = f"github:repo-summary:{full_name.lower()}"
+
+    if not refresh:
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return {**cached, "cached": True}
+
+    repo_coro = github_get(f"{GITHUB_API_URL}/repos/{full_name}")
+    langs_coro = github_get(f"{GITHUB_API_URL}/repos/{full_name}/languages")
+    commits_coro = github_get(
+        f"{GITHUB_API_URL}/repos/{full_name}/commits",
+        params={"per_page": 1},
+    )
+    community_coro = github_get(f"{GITHUB_API_URL}/repos/{full_name}/community/profile")
+
+    repo_res, langs_res, commits_res, community_res = await asyncio.gather(
+        repo_coro,
+        langs_coro,
+        commits_coro,
+        community_coro,
+        return_exceptions=True,
+    )
+
+    if isinstance(repo_res, BaseException):
+        raise repo_res
+
+    if repo_res.status_code == 404:
+        return None
+
+    if repo_res.status_code >= 400:
+        raise GitHubUpstreamError(
+            f"{GITHUB_API_URL}/repos/{full_name}",
+            repo_res.status_code,
+            repo_res.text[:200],
+        )
+
+    repo_data = repo_res.json()
+
+    # Parse main languages sorted by bytes descending
+    languages: list[str] = []
+    language_breakdown: list[dict[str, Any]] = []
+    if not isinstance(langs_res, BaseException) and langs_res.status_code == 200:
+        langs_json = langs_res.json()
+        if isinstance(langs_json, dict) and langs_json:
+            total_bytes = sum(v for v in langs_json.values() if isinstance(v, (int, float)) and v > 0)
+            sorted_langs = sorted(
+                ((k, v) for k, v in langs_json.items() if isinstance(v, (int, float)) and v > 0),
+                key=lambda item: item[1],
+                reverse=True,
+            )
+            languages = [name for name, _ in sorted_langs]
+            if total_bytes > 0:
+                language_breakdown = [
+                    {
+                        "name": name,
+                        "percentage": round((byte_count / total_bytes) * 100, 1),
+                    }
+                    for name, byte_count in sorted_langs[:6]
+                ]
+
+    if not languages and repo_data.get("language"):
+        languages = [repo_data["language"]]
+        language_breakdown = [{"name": repo_data["language"], "percentage": 100.0}]
+
+    # Parse last commit date
+    last_commit_date: str | None = None
+    if not isinstance(commits_res, BaseException) and commits_res.status_code == 200:
+        commits_json = commits_res.json()
+        if isinstance(commits_json, list) and len(commits_json) > 0:
+            commit_obj = commits_json[0].get("commit", {})
+            last_commit_date = (
+                commit_obj.get("committer", {}).get("date")
+                or commit_obj.get("author", {}).get("date")
+            )
+    if not last_commit_date:
+        last_commit_date = repo_data.get("pushed_at") or repo_data.get("updated_at")
+
+    # Parse CONTRIBUTING guide URL from community profile
+    contributing_url: str | None = None
+    if not isinstance(community_res, BaseException) and community_res.status_code == 200:
+        community_json = community_res.json()
+        files = community_json.get("files", {}) if isinstance(community_json, dict) else {}
+        contributing_info = files.get("contributing") if isinstance(files, dict) else None
+        if isinstance(contributing_info, dict):
+            contributing_url = contributing_info.get("html_url") or contributing_info.get("url")
+
+    license_obj = repo_data.get("license")
+    license_name: str | None = None
+    if isinstance(license_obj, dict):
+        spdx = license_obj.get("spdx_id")
+        license_name = spdx if spdx and spdx != "NOASSERTION" else license_obj.get("name")
+
+    result: dict[str, Any] = {
+        "repository": repo_data.get("full_name") or full_name,
+        "owner": (repo_data.get("owner") or {}).get("login") or owner.strip(),
+        "name": repo_data.get("name") or repo.strip(),
+        "description": repo_data.get("description"),
+        "url": repo_data.get("html_url") or f"https://github.com/{full_name}",
+        "stars": repo_data.get("stargazers_count", 0),
+        "forks": repo_data.get("forks_count", 0),
+        "open_issues_count": repo_data.get("open_issues_count", 0),
+        "languages": languages,
+        "language_breakdown": language_breakdown,
+        "last_commit_date": last_commit_date,
+        "contributing_url": contributing_url,
+        "default_branch": repo_data.get("default_branch"),
+        "license": license_name,
+        "topics": repo_data.get("topics") or [],
+        "cached": False,
+    }
+
+    cache.set(cache_key, result, get_settings().github_cache_ttl)
     return result
