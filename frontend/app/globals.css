@@ -174,7 +174,8 @@ button {
     padding: 0 !important;
   }
 
-  /* Hide interactive non-printable chrome: navigation, footer, buttons, search */
+  /* Hide interactive non-printable chrome: navigation, header, footer, buttons, search, and decorative elements */
+  header,
   nav,
   footer,
   button,
@@ -184,7 +185,9 @@ button {
   .theme-toggle-container,
   input,
   select,
-  textarea {
+  textarea,
+  [aria-hidden="true"].pointer-events-none,
+  .pointer-events-none {
     display: none !important;
   }
 
@@ -198,7 +201,7 @@ button {
     padding: 0 !important;
   }
 
-  /* Prevent page breaks inside cards, tables, charts and checklists */
+  /* Prevent page breaks inside cards, tables, charts, issue cards, and checklists */
   article,
   section,
   table,
@@ -208,7 +211,8 @@ button {
   .card,
   [data-testid="profile-card"],
   [data-testid="skill-chart"],
-  [data-testid="activity-summary-card"] {
+  [data-testid="activity-summary-card"],
+  [data-testid="issue-card"] {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     border: 1px solid #d1d5db !important;

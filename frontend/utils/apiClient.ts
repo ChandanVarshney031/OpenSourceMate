@@ -8,11 +8,14 @@ import {
   type GitHubUserProfile,
   type UserSkillsResponse,
   type MatchedIssuesResponse,
+  type MatchedRepositoriesResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
   type ProgramsResponse,
+  type RepositoryDetails,
   type AuthUserStatus,
+  type ExternalPrHistory,
 } from "../types/api";
 
 export interface RequestOptions extends RequestInit {
@@ -339,6 +342,23 @@ export async function fetchPrograms(options?: RequestOptions): Promise<ProgramsR
 }
 
 /**
+ * Fetches cached repository details (description, stars, languages, last commit, open issues, CONTRIBUTING link).
+ */
+export async function fetchRepositoryDetails(
+  repository: string,
+  options?: RequestOptions & { refresh?: boolean }
+): Promise<RepositoryDetails> {
+  const parts = repository.trim().split("/").filter(Boolean);
+  if (parts.length < 2) {
+    throw new ApiClientError(`Invalid repository slug: "${repository}"`, 422, "VALIDATION_ERROR");
+  }
+  const owner = encodeURIComponent(parts[0]);
+  const repo = encodeURIComponent(parts[1]);
+  const query = options?.refresh ? "?refresh=true" : "";
+  return typedRequest<RepositoryDetails>(`/api/github/repos/${owner}/${repo}${query}`, options);
+}
+
+/**
  * Fetches API health status and version information.
  */
 export async function fetchHealth(options?: RequestOptions): Promise<HealthResponse> {
@@ -346,6 +366,28 @@ export async function fetchHealth(options?: RequestOptions): Promise<HealthRespo
 }
 
 export const checkApiHealth = fetchHealth;
+
+/**
+ * Fetches external merged pull request contribution history for an analyzed user (Issues #192, #436).
+ */
+export async function fetchExternalPrs(
+  username: string,
+  options?: RequestOptions & { limit?: number; refresh?: boolean }
+): Promise<ExternalPrHistory> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<ExternalPrHistory>(
+    `/api/github/users/${clean}/external-prs${queryString}`,
+    options
+  );
+}
 
 /**
  * Coordinated search helper that cancels in-flight searches, fetches profile and skills,
@@ -383,6 +425,39 @@ export async function searchUser(
   }
 
   return { profile, skills, issues };
+}
+
+/**
+ * Fetches recommended non-archived repositories ranked by overlap with user skills (Issue #399).
+ */
+export async function fetchRecommendedRepositories(
+  username: string,
+  options?: RequestOptions & {
+    skills?: string[];
+    limit?: number;
+    cursor?: number;
+    refresh?: boolean;
+  }
+): Promise<MatchedRepositoriesResponse> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.skills && options.skills.length > 0) {
+    options.skills.forEach((s) => query.append("skills", s));
+  }
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.cursor !== undefined) {
+    query.append("cursor", options.cursor.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<MatchedRepositoriesResponse>(
+    `/api/matching/users/${clean}/repositories${queryString}`,
+    options
+  );
 }
 
 /**

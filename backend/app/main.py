@@ -7,6 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes.ai import router as ai_router
@@ -18,10 +19,15 @@ from app.api.routes.matching import router as matching_router
 from app.api.routes.text_skills import router as text_skills_router
 from app.config import get_settings
 from app.exceptions import APIException
+from app.middleware.auth_context import UserTokenContextMiddleware
+from app.middleware.logging import StructuredLoggingMiddleware
+from app.middleware.rate_limit import IPRateLimitMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.schemas.openapi_serializers import (
     ApiVersionOverviewSerializer,
 )
 from app.schemas.serializers import (
+    ErrorResponseSerializer,
     HealthDiagnosticsSerializer,
     HealthResponseSerializer,
     ReadinessResponseSerializer,
@@ -34,6 +40,13 @@ from app.services.github_service import (
     close_client,
     get_github_diagnostics,
 )
+from app.services.session_service import (
+    SESSION_COOKIE_NAME,
+    reset_current_user_token,
+    session_store,
+    set_current_user_token,
+)
+from app.utils.logging import setup_structured_logging
 
 
 @asynccontextmanager
@@ -41,12 +54,6 @@ async def lifespan(app: FastAPI):
     yield
     await close_client()
 
-
-from app.middleware.auth_context import UserTokenContextMiddleware
-from app.middleware.logging import StructuredLoggingMiddleware
-from app.middleware.rate_limit import IPRateLimitMiddleware
-from app.middleware.security_headers import SecurityHeadersMiddleware
-from app.utils.logging import setup_structured_logging
 
 settings = get_settings()
 setup_structured_logging(level=settings.log_level)
@@ -92,10 +99,16 @@ for backward compatibility.
 * **OpenAPI Specification:** [/openapi.json](/openapi.json)
     """,
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     openapi_tags=tags_metadata,
+    responses={
+        "default": {
+            "model": ErrorResponseSerializer,
+            "description": "Unified error envelope for non-success HTTP responses.",
+        }
+    },
     debug=bool(settings.debug),
     lifespan=lifespan,
     contact={
@@ -126,6 +139,18 @@ app.add_middleware(
 # Added last so it is the outermost middleware and also covers 429 and CORS responses
 if settings.security_headers_enabled:
     app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+
+
+@app.middleware("http")
+async def oauth_session_context_middleware(request: Request, call_next):
+    """Bind the signed-in user's server-side OAuth token to the request context."""
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    session = session_store.get_session(session_id)
+    ctx_token = set_current_user_token(session.access_token if session else None)
+    try:
+        return await call_next(request)
+    finally:
+        reset_current_user_token(ctx_token)
 
 
 def format_error_content(
@@ -163,8 +188,8 @@ async def api_exception_handler(request: Request, exc: APIException):
     )
 
 
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     detail_msg = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
     code_map = {
         400: "BAD_REQUEST",
@@ -310,9 +335,10 @@ async def api_version_directory():
         "documentation": {
             "title": "OpenSourceMate API",
             "version": "1.0.0",
-            "docs_url": "/docs",
-            "redoc_url": "/redoc",
-            "openapi_url": "/openapi.json",
+            "enabled": bool(settings.api_docs_enabled),
+            "docs_url": app.docs_url,
+            "redoc_url": app.redoc_url,
+            "openapi_url": app.openapi_url,
             "tags": [t["name"] for t in tags_metadata],
         },
     }
@@ -478,6 +504,7 @@ async def get_metrics():
             detail="Metrics collection is disabled. Set METRICS_ENABLED=true to enable.",
         )
     from app.services.metrics_service import get_metrics_collector
+
     return get_metrics_collector().get_metrics_snapshot()
 
 
@@ -485,19 +512,19 @@ async def get_metrics():
 # Routers (Dual-mounted: /api/ and /api/v1/ for compatibility)
 # ---------------------------------------------------------
 # v1 Prefix Routers
+app.include_router(auth_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(github_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(issues_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(ai_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(matching_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(friendliness_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(text_skills_router, prefix="/api/v1", include_in_schema=True)
-app.include_router(auth_router, prefix="/api/v1", include_in_schema=True)
 
 # Legacy /api/ Routers (Backward Compatibility)
+app.include_router(auth_router, prefix="/api", include_in_schema=False)
 app.include_router(github_router, prefix="/api", include_in_schema=False)
 app.include_router(issues_router, prefix="/api", include_in_schema=False)
 app.include_router(ai_router, prefix="/api", include_in_schema=False)
 app.include_router(matching_router, prefix="/api", include_in_schema=False)
 app.include_router(friendliness_router, prefix="/api", include_in_schema=False)
 app.include_router(text_skills_router, prefix="/api", include_in_schema=False)
-app.include_router(auth_router, prefix="/api", include_in_schema=False)
