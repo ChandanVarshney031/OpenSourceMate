@@ -276,6 +276,29 @@ The frontend will be available at:
 http://localhost:3000
 ```
 
+### Offline Frontend Mock Mode (No Backend or GitHub Token Needed)
+
+To work on the UI without running the Python backend, network access, or a GitHub token, start the dev server with `NEXT_PUBLIC_MOCK_API=1` (or set it in `frontend/.env.local`; `NEXT_PUBLIC_USE_MOCKS=true` is also supported):
+
+```bash
+cd frontend
+NEXT_PUBLIC_MOCK_API=1 npm run dev
+```
+
+Mock handlers reuse recorded repository/profile fixtures in `fixtures/` and are automatically stripped from production builds (`NODE_ENV === "production"`). Search these special usernames in mock mode to preview specific UI states:
+
+| Username | Scenario |
+|---|---|
+| `octocat`, `tiangolo`, `torvalds`, `gaearon` | Populated profiles, skills, repositories, and matched issues |
+| `empty`, `empty-results` | Valid profile with zero repositories, skills, or matched issues (empty state) |
+| `no-issues` | Populated profile and skills with zero matched issues |
+| `newbie-contributor`, `forks-only-dev` | Recorded fixtures for zero-repo and fork-only GitHub accounts |
+| `not-found`, `404` | HTTP `404` GitHub user not found error state |
+| `rate-limited`, `403`, `429` | Rate limit exceeded state with `X-RateLimit-Reset` |
+| `server-error`, `500` | HTTP `500` internal server error state |
+
+See [docs/mock-api.md](docs/mock-api.md) for all mocked routes and standalone `npm run mock-server` usage.
+
 ---
 
 ## 3. Run the backend
@@ -580,6 +603,7 @@ To configure your local environment:
 | `LOG_JSON_FORMAT` | `backend/.env` | Dev: No, Prod: No | Format log entries as machine-readable JSON lines carrying consistent `request_id` context. Safe default: `true`. |
 | `METRICS_ENABLED` | `backend/.env` | Dev: No, Prod: No | Enable `/metrics` endpoint exposing request counts, latencies, and GitHub error counters. Safe default: `false`. |
 | `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Dev: No, Prod: **Yes** | Base URL of the FastAPI backend server accessed by the Next.js frontend. Safe default: `http://localhost:8000`. In production, set to your deployed backend API URL. |
+| `NEXT_PUBLIC_MOCK_API` | `frontend/.env.local` | Dev: No, Prod: No | Set to `1` (or `NEXT_PUBLIC_USE_MOCKS=true`) to serve recorded fixtures offline without a backend or GitHub token. Automatically excluded from production builds (`NODE_ENV === "production"`). |
 
 > **Framework & Dev/Prod Notes:**
 >

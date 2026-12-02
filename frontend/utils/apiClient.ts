@@ -151,6 +151,42 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
       ? endpoint
       : `${baseUrl}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
 
+  if (userSignal?.aborted) {
+    throw userSignal.reason || new DOMException("The user aborted a request.", "AbortError");
+  }
+
+  // Excluded from production builds via compile-time NODE_ENV check.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (process.env.NEXT_PUBLIC_MOCK_API === "1" ||
+      process.env.NEXT_PUBLIC_MOCK_API === "true" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "1" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "true")
+  ) {
+    const { handleMockApiRequest } = await import("../mocks/handlers");
+    const mockRes = handleMockApiRequest(url, fetchOptions.method || "GET");
+    if (mockRes) {
+      if (mockRes.status >= 200 && mockRes.status < 300) {
+        return mockRes.body as T;
+      }
+      const errBody = mockRes.body as ApiErrorResponse | null;
+      throw new ApiClientError(
+        errBody?.error?.message ||
+          errBody?.detail ||
+          `Request failed with status ${mockRes.status}`,
+        mockRes.status,
+        errBody?.error?.code ||
+          (mockRes.status === 404
+            ? "NOT_FOUND"
+            : mockRes.status === 429
+              ? "RATE_LIMIT_EXCEEDED"
+              : "HTTP_ERROR"),
+        errBody?.reset_at || mockRes.headers["X-RateLimit-Reset"] || undefined,
+        errBody?.error?.details
+      );
+    }
+  }
+
   let attemptsLeft = retries;
 
   while (true) {
