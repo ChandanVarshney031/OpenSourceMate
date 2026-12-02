@@ -257,6 +257,17 @@ npm run dev
 http://localhost:3000
 ```
 
+### ऑफलाइन फ्रंटएंड मॉक मोड (बैकएंड या GitHub टोकन के बिना)
+
+बिना Python बैकएंड, नेटवर्क एक्सेस या GitHub टोकन के UI पर काम करने के लिए `NEXT_PUBLIC_MOCK_API=1` के साथ डेव सर्वर शुरू करें (`NEXT_PUBLIC_USE_MOCKS=true` भी समर्थित है)। प्रोडक्शन बिल्ड (`NODE_ENV === "production"`) से मॉक लेयर स्वचालित रूप से बाहर रहती है:
+
+```bash
+cd frontend
+NEXT_PUBLIC_MOCK_API=1 npm run dev
+```
+
+मॉक मोड में विशिष्ट UI स्थितियाँ जाँचने के लिए इन विशेष यूज़रनेम्स को खोजें (`octocat`, `tiangolo`, `torvalds`, `gaearon`, `empty`, `empty-results`, `no-issues`, `newbie-contributor`, `forks-only-dev`, `not-found`/`404`, `rate-limited`/`403`/`429`, `server-error`/`500`) — पूरा विवरण [docs/mock-api.md](docs/mock-api.md) में देखें।
+
 ---
 
 ## 3. बैकएंड चलाएं (Run the backend)
@@ -460,7 +471,8 @@ OpenSourceMate Next.js फ्रंटएंड और FastAPI बैकएं�
 | `GEMINI_API_KEY`            | `backend/.env`        | Dev: नहीं, Prod: नहीं    | `AISettings` द्वारा समर्थित वैकल्पिक Google Gemini API कुंजी। सुरक्षित डिफ़ॉल्ट: खाली।                                                                                                                                                                                                                                                 |
 | `OSM_MAX_EXPLANATION_WORDS` | `backend/.env`        | Dev: नहीं, Prod: नहीं    | AI-जनरेटेड इश्यू मिलान स्पष्टीकरण के लिए अधिकतम शब्द गणना। सुरक्षित डिफ़ॉल्ट: `50`।                                                                                                                                                                                                                                                    |
 | `OSM_USE_EMBEDDINGS`        | `backend/.env`        | Dev: नहीं, Prod: नहीं    | इश्यू मिलान के लिए वैकल्पिक सिमेंटिक sentence-transformers एम्बेडिंग को सक्षम करने के लिए फ्लैग (`true`/`false`)। सुरक्षित डिफ़ॉल्ट: `false`।                                                                                                                                                                                          |
-| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: नहीं, Prod: **हाँ** | Next.js फ्रंटएंड द्वारा एक्सेस किया जाने वाला FastAPI बैकएंड सर्वर का बेस URL। सुरक्षित डिफ़ॉल्ट: `http://localhost:8000`। उत्पादन में, इसे अपने तैनात बैकएंड API URL पर सेट करें।                                                                                                                                                     |
+| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: नहीं, Prod: **हाँ** | Next.js फ्रंटएंड द्वारा एक्सेस किया जाने वाला FastAPI बैकएंड सर्वर का बेस URL। सुरक्षित डिफ़ॉल्ट: `http://localhost:8000`। उत्पादन में, इसे अपने तैनात बैकएंड API URL पर सेट करें। |
+| `NEXT_PUBLIC_MOCK_API`      | `frontend/.env.local` | Dev: नहीं, Prod: नहीं    | बिना बैकएंड या GitHub टोकन के रिकॉर्ड किए गए फिक्स्चर चलाने के लिए `1` सेट करें (`NEXT_PUBLIC_USE_MOCKS=true` भी समर्थित है); प्रोडक्शन बिल्ड में स्वतः बाहर रखा जाता है। |
 
 > **फ़्रेमवर्क और देव/उत्पादन नोट्स:**
 >

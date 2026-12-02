@@ -191,16 +191,17 @@ curl http://localhost:8000/ready
 
 You can develop and test the frontend completely offline without running the backend server or needing a GitHub token:
 
-- **Browser Mocking**: Start Next.js with mocking enabled:
+- **In-App Mock Switch**: Start Next.js with recorded fixtures enabled (excluded automatically from production builds):
   ```bash
-  NEXT_PUBLIC_USE_MOCKS=true npm run dev
+  NEXT_PUBLIC_MOCK_API=1 npm run dev
   ```
+  (`NEXT_PUBLIC_USE_MOCKS=true` is also supported as an alias.)
 - **Lightweight Mock Server**: Run the Node.js mock API server on port 8000:
   ```bash
   npm run mock-server
   ```
 
-See the [Mock API Guide](docs/mock-api.md) for test fixtures (`octocat`, `torvalds`, `not-found`, `rate-limited`).
+See the [Mock API Guide](docs/mock-api.md) for special usernames (`octocat`, `torvalds`, `empty`, `no-issues`, `not-found`, `rate-limited`, `server-error`).
 
 ---
 
@@ -239,7 +240,7 @@ After updating dependencies, install them in a clean environment and run the rel
 ### Frontend (`frontend/.env.local`)
 
 - `NEXT_PUBLIC_API_URL`: Backend API base URL (defaults to `http://localhost:8000`).
-- `NEXT_PUBLIC_USE_MOCKS`: _(Optional)_ Set to `true` to run offline using realistic mock API fixtures.
+- `NEXT_PUBLIC_MOCK_API`: _(Optional)_ Set to `1` (or `NEXT_PUBLIC_USE_MOCKS=true`) to run offline using recorded fixtures (excluded from production builds).
 
 ---
 
