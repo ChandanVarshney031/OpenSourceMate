@@ -150,7 +150,7 @@ OpenSourceMate/
 └── README.md
 ```
 
-> 📖 For detailed system design, component diagrams, and request flows, see [ARCHITECTURE.md](ARCHITECTURE.md).
+> 📖 For detailed system design, Mermaid request-flow/scoring diagrams, backend service boundaries, and caching architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (and [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ---
 

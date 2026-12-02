@@ -17,6 +17,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Architecture and ADRs",
       items: [
+        "ARCHITECTURE",
         {
           type: "category",
           label: "Architecture Decision Records",
