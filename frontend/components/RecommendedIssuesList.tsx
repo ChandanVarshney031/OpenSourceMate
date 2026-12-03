@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { IssueRecommendation } from "../types/api";
 import IssueCard from "./IssueCard";
+import IssueDetailDrawer from "./IssueDetailDrawer";
 import RepositoryDetailsDrawer from "./RepositoryDetailsDrawer";
 import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
@@ -84,6 +85,9 @@ export default function RecommendedIssuesList({
   // Learning mode states
   const [isLearningMode, setIsLearningMode] = useState<boolean>(initialLearningMode);
   const [targetSkills, setTargetSkills] = useState<string[]>(initialTargetSkills);
+
+  // Selected issue for detail drawer (Issue #340)
+  const [selectedIssue, setSelectedIssue] = useState<IssueRecommendation | null>(null);
 
   // Repository details drawer state (Issue #444)
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
@@ -848,6 +852,7 @@ export default function RecommendedIssuesList({
               isHidden={isHidden(issue)}
               onHide={() => hideIssue(issue)}
               onRestore={() => restoreIssue(issue)}
+              onSelect={(selected) => setSelectedIssue(selected)}
               onOpenRepoDetails={(repo, trigger) => {
                 setDrawerTrigger(trigger);
                 setSelectedRepo(repo);
@@ -856,6 +861,14 @@ export default function RecommendedIssuesList({
           ))}
         </div>
       )}
+
+      {/* Issue Detail Drawer (Issue #340) */}
+      <IssueDetailDrawer
+        issue={selectedIssue}
+        isOpen={!!selectedIssue}
+        onClose={() => setSelectedIssue(null)}
+        theme={theme}
+      />
 
       {/* Repository Details Side Drawer (Issue #444) */}
       <RepositoryDetailsDrawer
