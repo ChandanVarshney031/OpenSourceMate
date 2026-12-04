@@ -74,6 +74,9 @@ export interface IssueRecommendation {
   comments: number;
   created_at: string;
   updated_at: string;
+  body?: string;
+  author?: string;
+  number?: number;
   language?: string;
   match_score?: number;
   score?: number;
@@ -106,6 +109,40 @@ export interface MatchedIssuesResponse {
   limit?: number;
 }
 
+export interface RecommendedRepositoryIssueSummary {
+  id: number;
+  title: string;
+  url: string;
+  labels: string[];
+  updated_at?: string | null;
+}
+
+export interface RecommendedRepository {
+  repository: string;
+  url: string;
+  issues_url: string;
+  description?: string | null;
+  primary_language?: string | null;
+  good_first_issue_count: number;
+  last_activity?: string | null;
+  last_activity_label?: string;
+  matched_skills: string[];
+  skill_overlap_count: number;
+  overlap_score: number;
+  stars?: number | null;
+  archived?: boolean;
+  matching_issues?: RecommendedRepositoryIssueSummary[];
+}
+
+export interface MatchedRepositoriesResponse {
+  username: string;
+  skills: string[];
+  repositories: RecommendedRepository[];
+  total: number;
+  next_cursor?: number | null;
+  limit: number;
+}
+
 export interface RepositoryItem {
   name: string;
   description: string | null;
@@ -123,11 +160,54 @@ export interface UserRepositoriesResponse {
   repositories: RepositoryItem[];
 }
 
+export interface RepositoryLanguageBreakdown {
+  name: string;
+  percentage: number;
+}
+
+export interface RepositoryDetails {
+  repository: string;
+  owner: string;
+  name: string;
+  description: string | null;
+  url: string;
+  stars: number;
+  forks: number;
+  open_issues_count: number;
+  languages: string[];
+  language_breakdown?: RepositoryLanguageBreakdown[];
+  last_commit_date: string | null;
+  contributing_url: string | null;
+  default_branch?: string | null;
+  license?: string | null;
+  topics?: string[];
+  cached?: boolean;
+}
+
 export interface HealthResponse {
   status: string;
   service: string;
   version: string;
   timestamp?: string;
+}
+
+export interface ExternalPrItem {
+  id: number;
+  title: string;
+  html_url: string;
+  repository: string;
+  created_at?: string;
+  closed_at?: string;
+}
+
+export interface ExternalPrHistory {
+  username: string;
+  total_merged_prs: number;
+  repositories_count: number;
+  top_repositories: Array<{ repository: string; count: number }>;
+  recent_prs: ExternalPrItem[];
+  first_contribution_date?: string | null;
+  contributor_tier?: "newcomer" | "experienced" | string;
 }
 
 export interface ApiErrorDetail {
@@ -147,6 +227,7 @@ export interface CompleteAnalysisResult {
   profile: GitHubUserProfile;
   skills: UserSkillsResponse;
   issues?: MatchedIssuesResponse;
+  externalPrs?: ExternalPrHistory;
 }
 
 /**

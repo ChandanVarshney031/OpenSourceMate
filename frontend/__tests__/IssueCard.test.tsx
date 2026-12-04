@@ -163,18 +163,16 @@ describe("IssueCard Component", () => {
     expect(friendlinessBadge).toHaveTextContent("100 Very Welcoming");
   });
 
-  it("renders How to contribute panel collapsed by default, expanding on toggle", () => {
-    render(<IssueCard issue={sampleIssue} theme="dark" />);
+  it("renders View details button when onSelect is provided and calls it on click", () => {
+    const handleSelect = jest.fn();
+    render(<IssueCard issue={sampleIssue} onSelect={handleSelect} theme="dark" />);
 
-    expect(screen.queryByTestId("how-to-contribute-panel")).toBeNull();
+    const viewDetailsBtn = screen.getByTestId("view-details-button");
+    expect(viewDetailsBtn).toBeInTheDocument();
+    expect(viewDetailsBtn).toHaveTextContent("View details");
 
-    const toggle = screen.getByTestId("how-to-contribute-toggle");
-    expect(toggle).toBeInTheDocument();
-    expect(toggle).toHaveTextContent("How to contribute");
-
-    fireEvent.click(toggle);
-    expect(screen.getByTestId("how-to-contribute-panel")).toBeInTheDocument();
-    expect(screen.getByText(/How to contribute: First Pull Request Guide/i)).toBeInTheDocument();
-    expect(screen.getByText(/git checkout -b fix\/issue-42/i)).toBeInTheDocument();
+    viewDetailsBtn.click();
+    expect(handleSelect).toHaveBeenCalledTimes(1);
+    expect(handleSelect).toHaveBeenCalledWith(sampleIssue);
   });
 });

@@ -59,6 +59,9 @@ updates:
       - "dependencies"
       - "ci"
     groups:
-      github-actions-updates:
+      github-actions-minor-and-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"

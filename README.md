@@ -40,6 +40,7 @@ The project is being developed with a focus on making open-source contribution d
   - [2. Run the frontend](#2-run-the-frontend)
   - [3. Run the backend](#3-run-the-backend)
   - [Run the backend tests](#run-the-backend-tests)
+- [🌐 Hosting & Deployment](docs/DEPLOYMENT.md)
 - [📡 API Endpoints & Error Handling](#-api-endpoints--error-handling)
   - [Health Check](#health-check)
   - [Unified Error Format](#unified-error-format)
@@ -149,7 +150,7 @@ OpenSourceMate/
 └── README.md
 ```
 
-> 📖 For detailed system design, component diagrams, and request flows, see [ARCHITECTURE.md](ARCHITECTURE.md).
+> 📖 For detailed system design, Mermaid request-flow/scoring diagrams, backend service boundaries, and caching architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (and [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ---
 
@@ -275,6 +276,29 @@ The frontend will be available at:
 ```text
 http://localhost:3000
 ```
+
+### Offline Frontend Mock Mode (No Backend or GitHub Token Needed)
+
+To work on the UI without running the Python backend, network access, or a GitHub token, start the dev server with `NEXT_PUBLIC_MOCK_API=1` (or set it in `frontend/.env.local`; `NEXT_PUBLIC_USE_MOCKS=true` is also supported):
+
+```bash
+cd frontend
+NEXT_PUBLIC_MOCK_API=1 npm run dev
+```
+
+Mock handlers reuse recorded repository/profile fixtures in `fixtures/` and are automatically stripped from production builds (`NODE_ENV === "production"`). Search these special usernames in mock mode to preview specific UI states:
+
+| Username | Scenario |
+|---|---|
+| `octocat`, `tiangolo`, `torvalds`, `gaearon` | Populated profiles, skills, repositories, and matched issues |
+| `empty`, `empty-results` | Valid profile with zero repositories, skills, or matched issues (empty state) |
+| `no-issues` | Populated profile and skills with zero matched issues |
+| `newbie-contributor`, `forks-only-dev` | Recorded fixtures for zero-repo and fork-only GitHub accounts |
+| `not-found`, `404` | HTTP `404` GitHub user not found error state |
+| `rate-limited`, `403`, `429` | Rate limit exceeded state with `X-RateLimit-Reset` |
+| `server-error`, `500` | HTTP `500` internal server error state |
+
+See [docs/mock-api.md](docs/mock-api.md) for all mocked routes and standalone `npm run mock-server` usage.
 
 ---
 
@@ -416,21 +440,33 @@ GITHUB_TOKEN=ghp_yourToken opensourcemate recommend octocat
 
 ---
 
+## 🌐 Hosting & Deployment
+
+Want to host your own instance of **OpenSourceMate**? Follow our [Deployment & Self-Hosting Guide](docs/DEPLOYMENT.md) for step-by-step free-tier instructions (**Vercel** for the frontend, **Render** or **Railway** for the backend, plus Docker Compose), all required environment variables, and a **GitHub Token & CORS Checklist**.
+
+| Service | Free-Tier Host | One-Click Deploy |
+|---|---|---|
+| **Backend** (FastAPI) | Render (via [`render.yaml`](render.yaml)) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Muskankr/OpenSourceMate) |
+| **Backend** (FastAPI) | Railway (Root Dir `backend`) | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) |
+| **Frontend** (Next.js) | Vercel (Root Dir `frontend`) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FMuskankr%2FOpenSourceMate&root-directory=frontend&env=NEXT_PUBLIC_API_URL,NEXT_PUBLIC_SITE_URL&envDescription=URL%20of%20your%20deployed%20FastAPI%20backend%20and%20frontend%20site&project-name=opensourcemate-frontend&repository-name=opensourcemate) |
+
+---
+
 ## ⚡ Root Development Commands (Makefile & PowerShell)
 
 For developer convenience, common tasks can be run directly from the repository root using `make` (macOS/Linux) or the PowerShell helper script (Windows):
 
-| Task | macOS / Linux (`make`) | Windows PowerShell (`.\scripts\dev.ps1`) |
-|---|---|---|
-| **Install all dependencies** | `make install` | `.\scripts\dev.ps1 install` |
-| **Run frontend dev server** | `make dev-frontend` | `.\scripts\dev.ps1 dev-frontend` |
-| **Run backend dev server** | `make dev-backend` | `.\scripts\dev.ps1 dev-backend` |
-| **Run all linters** | `make lint` | `.\scripts\dev.ps1 lint` |
-| **Run code formatters** | `make format` | `.\scripts\dev.ps1 format` |
-| **Run all tests** | `make test` | `.\scripts\dev.ps1 test` |
-| **Run backend tests** | `make test-backend` | `.\scripts\dev.ps1 test-backend` |
-| **Run frontend tests** | `make test-frontend` | `.\scripts\dev.ps1 test-frontend` |
-| **Clean cache files** | `make clean` | `.\scripts\dev.ps1 clean` |
+| Task                         | macOS / Linux (`make`) | Windows PowerShell (`.\scripts\dev.ps1`) |
+| ---------------------------- | ---------------------- | ---------------------------------------- |
+| **Install all dependencies** | `make install`         | `.\scripts\dev.ps1 install`              |
+| **Run frontend dev server**  | `make dev-frontend`    | `.\scripts\dev.ps1 dev-frontend`         |
+| **Run backend dev server**   | `make dev-backend`     | `.\scripts\dev.ps1 dev-backend`          |
+| **Run all linters**          | `make lint`            | `.\scripts\dev.ps1 lint`                 |
+| **Run code formatters**      | `make format`          | `.\scripts\dev.ps1 format`               |
+| **Run all tests**            | `make test`            | `.\scripts\dev.ps1 test`                 |
+| **Run backend tests**        | `make test-backend`    | `.\scripts\dev.ps1 test-backend`         |
+| **Run frontend tests**       | `make test-frontend`   | `.\scripts\dev.ps1 test-frontend`        |
+| **Clean cache files**        | `make clean`           | `.\scripts\dev.ps1 clean`                |
 
 ---
 
@@ -507,6 +543,7 @@ All error responses across all API endpoints return a standardized JSON structur
 ```
 
 Common error codes:
+
 - `INVALID_USERNAME` (HTTP 400): Username violates GitHub format constraints.
 - `NOT_FOUND` (HTTP 404): Requested GitHub user or resource not found.
 - `VALIDATION_ERROR` (HTTP 422): Request parameters or body payload failed schema validation.
@@ -545,7 +582,7 @@ To configure your local environment:
 2. **Copy `frontend/.env.example` to `frontend/.env.local`:**
    - Windows (PowerShell): `Copy-Item frontend\.env.example frontend\.env.local`
    - macOS / Linux: `cp frontend/.env.example frontend/.env.local`
-   *(Note: Next.js loads environment variables from `.env`, `.env.development`, and `.env.local`. For local development, copying to `.env.local` is recommended because it takes precedence and is excluded from source control by default).*
+     _(Note: Next.js loads environment variables from `.env`, `.env.development`, and `.env.local`. For local development, copying to `.env.local` is recommended because it takes precedence and is excluded from source control by default)._
 3. **Replace placeholder values with your own credentials:**
    - Edit the newly created `.env` files and replace placeholder values with your own API keys or tokens (e.g., `GITHUB_TOKEN` for higher rate limits or `AI_API_KEY` for AI analysis).
 4. **Configure the correct backend API URL:**
@@ -579,8 +616,10 @@ To configure your local environment:
 | `LOG_JSON_FORMAT` | `backend/.env` | Dev: No, Prod: No | Format log entries as machine-readable JSON lines carrying consistent `request_id` context. Safe default: `true`. |
 | `METRICS_ENABLED` | `backend/.env` | Dev: No, Prod: No | Enable `/metrics` endpoint exposing request counts, latencies, and GitHub error counters. Safe default: `false`. |
 | `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Dev: No, Prod: **Yes** | Base URL of the FastAPI backend server accessed by the Next.js frontend. Safe default: `http://localhost:8000`. In production, set to your deployed backend API URL. |
+| `NEXT_PUBLIC_MOCK_API` | `frontend/.env.local` | Dev: No, Prod: No | Set to `1` (or `NEXT_PUBLIC_USE_MOCKS=true`) to serve recorded fixtures offline without a backend or GitHub token. Automatically excluded from production builds (`NODE_ENV === "production"`). |
 
 > **Framework & Dev/Prod Notes:**
+>
 > - The backend is implemented in **FastAPI** using Pydantic Settings, not Django. Django-specific settings are not used.
 > - In **development** (`ENVIRONMENT=development`), `DEBUG` defaults to `True` and an insecure default `SECRET_KEY` is allowed so developers can run `uvicorn app.main:app --reload` immediately without configuration.
 > - In **production** (`ENVIRONMENT=production`), the application enforces strict production invariants: `DEBUG` must be `False`, and `SECRET_KEY` must be a high-entropy string of at least 16 characters. If `SECRET_KEY` is unset, empty, or using the default key, the application **fails loudly on startup** with a descriptive `ValueError`.

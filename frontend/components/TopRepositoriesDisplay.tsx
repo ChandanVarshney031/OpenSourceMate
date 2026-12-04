@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import type { Repository } from "../types/api";
+import TimeAgo from "./TimeAgo";
 
 export interface TopRepositoriesDisplayProps {
   repositories: Repository[];
@@ -182,7 +183,11 @@ export const TopRepositoriesDisplay: React.FC<TopRepositoriesDisplayProps> = ({
                 </div>
 
                 <span className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-500"}`}>
-                  {formatDate(repo.updated_at)}
+                  {repo.updated_at ? (
+                    <TimeAgo date={repo.updated_at} prefix="Updated" />
+                  ) : (
+                    formatDate(repo.updated_at)
+                  )}
                 </span>
               </div>
             </div>

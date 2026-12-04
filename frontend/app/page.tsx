@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ExportMenu from "../components/ExportMenu";
+import PrintReportButton from "../components/PrintReportButton";
 import GitHubLink from "../components/GitHubLink";
 import UserAuthButton from "../components/UserAuthButton";
 import ProfileCard from "../components/ProfileCard";
@@ -28,15 +29,19 @@ import SkillsToLearn from "../components/SkillsToLearn";
 import TechIcon from "../components/TechIcon";
 import SkillsEditor from "../components/SkillsEditor";
 import IssueCard from "../components/IssueCard";
+import RecommendedRepositoriesList from "../components/RecommendedRepositoriesList";
+import { rankRepositoriesFromIssues } from "../utils/repoRecommendations";
+import ExternalContributions, { type ExternalPrHistory } from "../components/ExternalContributions";
 import { ThemeSegmentedToggle } from "../components/ThemeToggle";
 import { useTheme } from "../hooks/useTheme";
 import JobOpportunitiesList from "../components/JobOpportunitiesList";
 import ProgramSelector from "../components/ProgramSelector";
+import { KeyboardShortcutsDialog } from "../components/KeyboardShortcutsDialog";
 import OnboardingTour, { ONBOARDING_TOUR_STORAGE_KEY } from "../components/OnboardingTour";
 import { issueMatchesProgram } from "../utils/programs";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
 import { getMockRecommendedIssues } from "../data/mockIssues";
-import { rankIssuesForLearningMode, COMMON_TARGET_SKILLS } from "../utils/learningMode";
+import { exportRecommendedIssues, type IssueExportFormat } from "../utils/exportIssues";
 import {
   type GitHubUserProfile as Profile,
   type SkillItem as Skill,
@@ -46,6 +51,7 @@ import {
 import {
   fetchUserProfile,
   fetchUserSkills,
+  fetchExternalPrs,
   fetchMatchedIssues as apiFetchMatchedIssues,
   createSearchSignal,
   cancelPendingSearch,
@@ -98,27 +104,8 @@ export default function Home() {
 
   const [activeSection, setActiveSection] = useState<string>("analyzer");
   const usernameInputRef = useRef<HTMLInputElement>(null);
-
-  // Global keyboard shortcut: pressing "/" focuses the username input (ignored while typing in inputs)
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const activeEl = document.activeElement;
-        const isEditing =
-          activeEl instanceof HTMLInputElement ||
-          activeEl instanceof HTMLTextAreaElement ||
-          activeEl instanceof HTMLSelectElement ||
-          (activeEl as HTMLElement)?.isContentEditable;
-        if (!isEditing) {
-          e.preventDefault();
-          usernameInputRef.current?.focus();
-          usernameInputRef.current?.select();
-        }
-      }
-    };
-    window.addEventListener("keydown", handleGlobalKeyDown);
-    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, []);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [selectedIssueIndex, setSelectedIssueIndex] = useState<number>(-1);
 
   // IntersectionObserver for active section highlighting in the navbar
   useEffect(() => {
@@ -238,6 +225,8 @@ export default function Home() {
   ).length;
 
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [externalPrs, setExternalPrs] = useState<ExternalPrHistory | null>(null);
+  const [loadingExternalPrs, setLoadingExternalPrs] = useState<boolean>(false);
 
   const { isOnline } = useOnlineStatus();
   const [cachedData, setCachedData] = useState<CachedAnalysisData | null>(null);
@@ -502,6 +491,12 @@ export default function Home() {
     exportAnalysisData(payload, format);
   };
 
+  const handleExportIssues = (format: IssueExportFormat) => {
+    exportRecommendedIssues(filteredRecommendations, format, {
+      username: profile?.username || username,
+    });
+  };
+
   // Dynamic language options extracted from recommendations
   const availableLanguages = useMemo(() => {
     const langs = new Set<string>();
@@ -527,7 +522,7 @@ export default function Home() {
 
   // Client-side filtering logic (Issue #47)
   const filteredRecommendations = useMemo(() => {
-    return rankedRecommendations.filter((rec) => {
+    const filtered = rankedRecommendations.filter((rec) => {
       if (!showHidden && hiddenIds.includes(hiddenIssueId(rec))) return false;
       if (
         languageFilter !== "all" &&
@@ -537,11 +532,27 @@ export default function Home() {
       }
 
       if (labelFilter === "good-first-issue") {
-        const hasGFI = rec.labels?.some((l) => l.toLowerCase().includes("good first issue"));
+        const hasGFI = rec.labels?.some(
+          (l) =>
+            l.toLowerCase().includes("good first") || l.toLowerCase().includes("good-first-issue")
+        );
         if (!hasGFI) return false;
       } else if (labelFilter === "help-wanted") {
-        const hasHW = rec.labels?.some((l) => l.toLowerCase().includes("help wanted"));
+        const hasHW = rec.labels?.some(
+          (l) => l.toLowerCase().includes("help wanted") || l.toLowerCase().includes("help-wanted")
+        );
         if (!hasHW) return false;
+      } else if (labelFilter !== "all") {
+        const hasLabel = rec.labels?.some((l) => l.toLowerCase() === labelFilter.toLowerCase());
+        if (!hasLabel) return false;
+      }
+
+      if (!matchesStarRange(rec, starRangeFilter)) {
+        return false;
+      }
+
+      if (!matchesActivity(rec, activityFilter)) {
+        return false;
       }
 
       if (selectedProgram) {
@@ -562,6 +573,23 @@ export default function Home() {
 
       return true;
     });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "newest") {
+        const dateA = new Date(a.created_at || 0).getTime();
+        const dateB = new Date(b.created_at || 0).getTime();
+        return dateB - dateA;
+      }
+      if (sortBy === "recently_updated") {
+        const dateA = new Date(a.updated_at || a.created_at || 0).getTime();
+        const dateB = new Date(b.updated_at || b.created_at || 0).getTime();
+        return dateB - dateA;
+      }
+      // Default: match_score
+      const scoreA = a.match_score ?? a.score ?? 0;
+      const scoreB = b.match_score ?? b.score ?? 0;
+      return scoreB - scoreA;
+    });
   }, [
     rankedRecommendations,
     hiddenIds,
@@ -573,6 +601,69 @@ export default function Home() {
     searchQuery,
   ]);
 
+  // Reset selected issue index when filtered list shrinks or clears
+  useEffect(() => {
+    if (filteredRecommendations.length === 0) {
+      setSelectedIssueIndex(-1);
+    } else if (selectedIssueIndex >= filteredRecommendations.length) {
+      setSelectedIssueIndex(filteredRecommendations.length - 1);
+    }
+  }, [filteredRecommendations.length, selectedIssueIndex]);
+
+  // Global keyboard shortcuts: "/" (focus input), "?" (help dialog), "j"/"k" (navigate issues), "o" (open selected issue)
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const activeEl = document.activeElement;
+      const isEditing =
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement ||
+        (activeEl as HTMLElement)?.isContentEditable;
+
+      if (isEditing) return;
+
+      if (e.key === "/") {
+        e.preventDefault();
+        usernameInputRef.current?.focus();
+        usernameInputRef.current?.select();
+        return;
+      }
+
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      if (shortcutsOpen || filteredRecommendations.length === 0) return;
+
+      if (e.key === "j") {
+        e.preventDefault();
+        setSelectedIssueIndex((prev) =>
+          prev < filteredRecommendations.length - 1 ? prev + 1 : 0
+        );
+      } else if (e.key === "k") {
+        e.preventDefault();
+        setSelectedIssueIndex((prev) =>
+          prev > 0 ? prev - 1 : filteredRecommendations.length - 1
+        );
+      } else if (e.key === "o") {
+        if (selectedIssueIndex >= 0 && selectedIssueIndex < filteredRecommendations.length) {
+          e.preventDefault();
+          const targetIssue = filteredRecommendations[selectedIssueIndex];
+          if (targetIssue?.url) {
+            window.open(targetIssue.url, "_blank", "noopener,noreferrer");
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [filteredRecommendations, selectedIssueIndex, shortcutsOpen]);
+
   const hasActiveFilters =
     languageFilter !== "all" ||
     labelFilter !== "all" ||
@@ -583,6 +674,9 @@ export default function Home() {
   const resetFilters = () => {
     setLanguageFilter("all");
     setLabelFilter("all");
+    setStarRangeFilter("all");
+    setActivityFilter("all");
+    setSortBy("match_score");
     setMinScoreFilter(0);
     setSearchQuery("");
     handleProgramChange("");
@@ -645,6 +739,7 @@ export default function Home() {
     if (!previousData) {
       setRecommendations([]);
       setCustomSkills(null);
+      setExternalPrs(null);
     } else {
       setCustomSkills(null);
     }
@@ -652,6 +747,13 @@ export default function Home() {
     const searchSignal = createSearchSignal();
 
     try {
+      setLoadingExternalPrs(true);
+      // Fetch external contributions concurrently with profile
+      fetchExternalPrs(cleanUsername, { signal: searchSignal })
+        .then((data) => setExternalPrs(data))
+        .catch(() => setExternalPrs(null))
+        .finally(() => setLoadingExternalPrs(false));
+
       const profileData = await fetchUserProfile(cleanUsername, { signal: searchSignal });
       setAnalysisStep("detecting-skills");
       const skillsData = await fetchUserSkills(cleanUsername, { signal: searchSignal });
@@ -1407,6 +1509,10 @@ export default function Home() {
                         Export as CSV
                       </button>
                       <ExportMenu onExport={handleExport} />
+                      <PrintReportButton
+                        theme={theme}
+                        reportTitle={`OpenSourceMate Analysis - @${profile?.username || username}`}
+                      />
                     </div>
                   )}
                 </div>
@@ -1416,6 +1522,16 @@ export default function Home() {
                   <ProfileCard
                     profile={profile}
                     onExport={(format) => handleExport(format)}
+                    className="mb-6"
+                  />
+                )}
+
+                {/* Open-Source Contribution Summary (Issue #436) */}
+                {(externalPrs || loadingExternalPrs) && (
+                  <ExternalContributions
+                    data={externalPrs}
+                    loading={loadingExternalPrs}
+                    theme={theme}
                     className="mb-8"
                   />
                 )}
@@ -1472,15 +1588,18 @@ export default function Home() {
                     />
 
                     {activeSkills.length === 0 ? (
-                      <div
-                        data-testid="no-skills-empty-state"
-                        className={`mt-6 rounded-2xl border border-dashed p-8 text-center ${
-                          theme === "dark" ? "border-white/10" : "border-gray-300"
-                        }`}
-                      >
-                        <p className={theme === "dark" ? "text-gray-300" : "text-gray-600"}>
-                          All skills have been removed. Add skills above to see matching issues.
-                        </p>
+                      <div className="space-y-6 mt-6">
+                        <div
+                          data-testid="no-skills-empty-state"
+                          className={`rounded-2xl border border-dashed p-8 text-center ${
+                            theme === "dark" ? "border-white/10" : "border-gray-300"
+                          }`}
+                        >
+                          <p className={theme === "dark" ? "text-gray-300" : "text-gray-600"}>
+                            All skills have been removed. Add skills above to see matching issues.
+                          </p>
+                        </div>
+                        <SkillsToLearn skills={[]} theme={theme} />
                       </div>
                     ) : (
                       <>
@@ -1493,7 +1612,10 @@ export default function Home() {
                           className="mt-8"
                         />
 
-                        <div className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5">
+                        <div
+                          data-testid="skill-badge-list"
+                          className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5"
+                        >
                           {activeSkills.map((skillName) => {
                             const detectedSkill = skills.skills.find(
                               (s) => s.name.toLowerCase() === skillName.toLowerCase()
@@ -1507,10 +1629,29 @@ export default function Home() {
                           })}
                         </div>
 
-                        <SkillsToLearn skills={activeSkills} theme={theme} className="mt-8" />
+                        <SkillsToLearn
+                          skills={activeSkills}
+                          theme={theme}
+                          className="mt-8"
+                          issuesPool={recommendations}
+                        />
                       </>
                     )}
                   </div>
+                )}
+
+                {/* Recommended Repositories Section (Issue #399) */}
+                {recommendations.length > 0 && activeSkills.length > 0 && (
+                  <RecommendedRepositoriesList
+                    repositories={rankRepositoriesFromIssues(recommendations, activeSkills)}
+                    theme={theme}
+                    onSelectRepository={(repo) => {
+                      setSearchQuery(repo);
+                      document
+                        .getElementById("recommendations")
+                        ?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  />
                 )}
 
                 {/* Recommended Issues Section */}
@@ -1577,6 +1718,7 @@ export default function Home() {
                     {recommendations.length > 0 && (
                       <div className="flex flex-col items-end gap-2">
                         <span
+                          data-testid="result-count"
                           className={`text-xs sm:text-sm ${
                             theme === "dark" ? "text-gray-400" : "text-gray-600"
                           }`}
@@ -1857,6 +1999,88 @@ export default function Home() {
                           </select>
                         </div>
 
+                        {/* Stars filter dropdown */}
+                        <div>
+                          <label
+                            htmlFor="issue-stars-filter"
+                            className="block text-xs font-semibold text-gray-400"
+                          >
+                            Stars
+                          </label>
+                          <select
+                            id="issue-stars-filter"
+                            value={starRangeFilter}
+                            onChange={(e) => setStarRangeFilter(e.target.value)}
+                            aria-label="Filter issues by repository star range"
+                            className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+                              theme === "dark"
+                                ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
+                                : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
+                            }`}
+                          >
+                            <option value="all">All Star Counts</option>
+                            <option value="under-1k">&lt; 1,000 stars</option>
+                            <option value="1k-10k">1,000 - 10,000 stars</option>
+                            <option value="10k-50k">10,000 - 50,000 stars</option>
+                            <option value="50k-plus">50,000+ stars</option>
+                          </select>
+                        </div>
+
+                        {/* Last activity filter dropdown */}
+                        <div>
+                          <label
+                            htmlFor="issue-activity-filter"
+                            className="block text-xs font-semibold text-gray-400"
+                          >
+                            Last Activity
+                          </label>
+                          <select
+                            id="issue-activity-filter"
+                            value={activityFilter}
+                            onChange={(e) => setActivityFilter(e.target.value)}
+                            aria-label="Filter issues by last activity"
+                            className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+                              theme === "dark"
+                                ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
+                                : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
+                            }`}
+                          >
+                            <option value="all">Any time</option>
+                            <option value="7d">Past 7 days</option>
+                            <option value="30d">Past 30 days</option>
+                            <option value="90d">Past 90 days</option>
+                          </select>
+                        </div>
+
+                        {/* Sort by dropdown */}
+                        <div>
+                          <label
+                            htmlFor="issue-sort-by"
+                            className="block text-xs font-semibold text-gray-400"
+                          >
+                            Sort By
+                          </label>
+                          <select
+                            id="issue-sort-by"
+                            value={sortBy}
+                            onChange={(e) =>
+                              setSortBy(
+                                e.target.value as "match_score" | "newest" | "recently_updated"
+                              )
+                            }
+                            aria-label="Sort recommendations"
+                            className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
+                              theme === "dark"
+                                ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
+                                : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
+                            }`}
+                          >
+                            <option value="match_score">Match Score (Highest)</option>
+                            <option value="newest">Newest</option>
+                            <option value="recently_updated">Recently Updated</option>
+                          </select>
+                        </div>
+
                         {/* Minimum match score selector */}
                         <div>
                           <label
@@ -1926,6 +2150,7 @@ export default function Home() {
                     recommendations.length > 0 &&
                     filteredRecommendations.length === 0 && (
                       <div
+                        data-testid="filter-empty-state"
                         className={`mt-8 rounded-2xl border border-dashed p-8 text-center ${
                           theme === "dark" ? "border-white/10" : "border-gray-300"
                         }`}
@@ -1952,6 +2177,7 @@ export default function Home() {
                         </p>
                         <button
                           type="button"
+                          data-testid="clear-filters-button"
                           onClick={resetFilters}
                           className="mt-4 inline-flex items-center rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                         >
@@ -1986,7 +2212,7 @@ export default function Home() {
                   {/* Issue list */}
                   {!loadingMatching && filteredRecommendations.length > 0 && (
                     <div className="mt-6 space-y-4">
-                      {filteredRecommendations.map((issue) => (
+                      {filteredRecommendations.map((issue, index) => (
                         <IssueCard
                           key={issue.id}
                           issue={issue}
@@ -1994,6 +2220,7 @@ export default function Home() {
                           isMock={isDemoData}
                           username={profile?.username || username}
                           isHidden={isHidden(issue)}
+                          isSelected={index === selectedIssueIndex}
                           onHide={() => hideIssue(issue)}
                           onRestore={() => restoreIssue(issue)}
                         />
@@ -2184,11 +2411,27 @@ export default function Home() {
             <p>© {new Date().getFullYear()} OpenSourceMate</p>
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               <Link
+                href="/accessibility"
+                className="transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+              >
+                Accessibility
+              </Link>
+              <span>•</span>
+              <Link
                 href="/privacy"
                 className="transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
               >
                 {t("footer.privacy", "Privacy & Data Handling")}
               </Link>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                data-testid="open-shortcuts-button"
+                className="transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+              >
+                Shortcuts (?)
+              </button>
               <span>•</span>
               <button
                 type="button"
@@ -2208,6 +2451,13 @@ export default function Home() {
             </GitHubLink>
           </div>
         </footer>
+
+        {/* Keyboard Shortcuts Help Dialog (Issue #438) */}
+        <KeyboardShortcutsDialog
+          isOpen={shortcutsOpen}
+          onClose={() => setShortcutsOpen(false)}
+          theme={theme}
+        />
 
         {/* First-Visit Onboarding Tour (Issue #439) */}
         <OnboardingTour
