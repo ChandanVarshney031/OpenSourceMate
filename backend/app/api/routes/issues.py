@@ -21,6 +21,9 @@ async def search_issues(
     label: str | None = Query(default=None),
     keyword: str | None = Query(default=None),
     per_page: int = Query(default=20, ge=1, le=100),
+    skip_assigned: bool | None = Query(default=None),
+    skip_archived: bool | None = Query(default=None),
+    max_repo_inactive_days: int | None = Query(default=None),
 ):
     clean_lang = validate_query_param(language, name="language", max_length=50)
     clean_lbl = validate_query_param(label, name="label", max_length=50)
@@ -32,6 +35,9 @@ async def search_issues(
             label=clean_lbl,
             keyword=clean_kw,
             per_page=per_page,
+            skip_assigned=skip_assigned,
+            skip_archived=skip_archived,
+            max_repo_inactive_days=max_repo_inactive_days,
         )
 
         return {

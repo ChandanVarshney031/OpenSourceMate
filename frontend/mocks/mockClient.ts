@@ -7,11 +7,18 @@ let originalFetch: typeof fetch | null = null;
  * Checks whether mock API mode is requested via environment variable.
  */
 export function isMockApiEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") {
+    return false;
+  }
   if (typeof process !== "undefined" && process.env) {
-    if (process.env.NEXT_PUBLIC_USE_MOCKS === "true") {
-      return true;
-    }
-    if (process.env.USE_MOCKS === "true") {
+    if (
+      process.env.NEXT_PUBLIC_MOCK_API === "1" ||
+      process.env.NEXT_PUBLIC_MOCK_API === "true" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "true" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "1" ||
+      process.env.USE_MOCKS === "true" ||
+      process.env.USE_MOCKS === "1"
+    ) {
       return true;
     }
   }
@@ -19,9 +26,10 @@ export function isMockApiEnabled(): boolean {
 }
 
 /**
- * Enables mock API interception in-process (used for testing and dev).
+ * Enables mock API interception in-process (used for testing and dev; no-op in production).
  */
 export function enableMockApi(latencyMs = 20): void {
+  if (process.env.NODE_ENV === "production") return;
   if (isMockingActive) return;
   isMockingActive = true;
 
@@ -78,7 +86,7 @@ function createMockFetch(nativeFetch: typeof fetch, latencyMs: number): typeof f
   };
 }
 
-// Automatically initialize if NEXT_PUBLIC_USE_MOCKS is set
-if (isMockApiEnabled() && typeof window !== "undefined") {
+// Automatically initialize in non-production builds when the mock switch is enabled
+if (process.env.NODE_ENV !== "production" && isMockApiEnabled() && typeof window !== "undefined") {
   enableMockApi();
 }

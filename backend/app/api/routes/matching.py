@@ -22,6 +22,7 @@ from app.services.program_service import (
     get_program_by_id_or_name,
     issue_matches_program,
 )
+from app.services.related_skills_service import get_related_skill_suggestions
 from app.services.skill_service import analyze_skills
 from app.utils.validation import is_valid_skill, validate_github_username
 
@@ -164,6 +165,9 @@ async def get_matched_issues(
                 language=skill,
                 label="good first issue",
                 per_page=10,
+                skip_assigned=skip_assigned,
+                skip_archived=skip_archived,
+                max_repo_inactive_days=max_repo_inactive_days,
             )
 
             found_issues.extend(result["issues"])

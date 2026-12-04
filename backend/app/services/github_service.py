@@ -22,6 +22,18 @@ GITHUB_API_URL = "https://api.github.com"
 _client: httpx.AsyncClient | None = None
 
 
+def resolve_github_url(url: str) -> str:
+    """Rewrite the default GitHub API origin when github_api_base_url is overridden."""
+    configured_base = get_settings().github_api_base_url.rstrip("/")
+    if (
+        configured_base
+        and configured_base != GITHUB_API_URL
+        and url.startswith(GITHUB_API_URL)
+    ):
+        return f"{configured_base}{url[len(GITHUB_API_URL):]}"
+    return url
+
+
 class GitHubRateLimitError(Exception):
     """Raised when GitHub says we are out of API requests."""
 
@@ -135,6 +147,7 @@ async def github_get(
     max_retries = max(1, settings.github_max_retries)
     backoff_factor = settings.github_retry_backoff_factor
     client = get_client()
+    url = resolve_github_url(url)
 
     # Build cache key for ETag lookup based on url and params
     param_str = "&".join(f"{k}={v}" for k, v in sorted((params or {}).items()))
@@ -641,6 +654,37 @@ async def get_repository_details(
     return details
 
 
+async def get_repository_info(full_name: str, refresh: bool = False) -> dict[str, Any] | None:
+    """Fetch repository metadata from GitHub API or in-memory cache.
+
+    Returns repository metadata dict including 'archived', 'pushed_at', 'updated_at', etc.
+    Returns None if repository is not found or fails to load.
+    """
+    clean_name = (full_name or "").strip().strip("/")
+    if not clean_name or "/" not in clean_name:
+        return None
+
+    key = f"github:repo-info:{clean_name.lower()}"
+    if not refresh:
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+
+    try:
+        response = await github_get(f"{GITHUB_API_URL}/repos/{clean_name}")
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        data = response.json()
+        if isinstance(data, dict):
+            cache.set(key, data, get_settings().github_cache_ttl)
+            return data
+    except (GitHubRateLimitError, GitHubTimeoutError, GitHubUpstreamError, httpx.HTTPError, ValueError):
+        pass
+
+    return None
+
+
 async def get_github_diagnostics() -> dict:
     """Check GitHub API reachability, auth token presence, and quota status."""
     settings = get_settings()
@@ -655,7 +699,7 @@ async def get_github_diagnostics() -> dict:
     start_time = time.perf_counter()
 
     try:
-        response = await client.get(f"{GITHUB_API_URL}/rate_limit")
+        response = await client.get(resolve_github_url(f"{GITHUB_API_URL}/rate_limit"))
         latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
         if response.status_code == 200:

@@ -1,15 +1,10 @@
 import re
 from urllib.parse import urlparse
-from fastapi import HTTPException
 from app.exceptions import InvalidUsernameError
 
 GITHUB_USERNAME_REGEX = re.compile(
     r"^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$"
 )
-
-SKILL_REGEX = re.compile(r"^[a-zA-Z0-9+#.\- ]{1,50}$")
-
-REPO_SLUG_REGEX = re.compile(r"^[a-zA-Z0-9_.\-]+/[a-zA-Z0-9_.\-]+$")
 
 RESERVED_GITHUB_PATHS = {
     "about",
