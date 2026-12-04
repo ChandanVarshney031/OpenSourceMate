@@ -1,6 +1,7 @@
-from functools import lru_cache
 import json
-from typing import Any, Literal
+from functools import lru_cache
+from typing import Any
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     environment: str = "development"
     debug: bool | None = None
+    # Resolve with the environment: production docs require an explicit opt-in.
+    api_docs_enabled: bool | None = None
     secret_key: str = "dev-insecure-secret-key-change-in-production"
 
     # -------------------------------------------------------------------------
@@ -50,6 +53,20 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     # Optional. Raises GitHub rate limit from 60 to 5,000 requests/hour.
     github_token: str | None = None
+    # Optional base URL override for local mocked GitHub API load/integration testing.
+    github_api_base_url: str = "https://api.github.com"
+
+    # Optional GitHub OAuth Sign-In (Issues #437 and #482)
+    github_oauth_client_id: str | None = None
+    github_oauth_client_secret: str | None = None
+    github_oauth_redirect_uri: str = "http://localhost:8000/api/auth/github/callback"
+    frontend_url: str = "http://localhost:3000"
+    oauth_session_ttl_seconds: int = 86400
+    # GitHub OAuth configuration for optional read-only user sign-in (Issue #482)
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    oauth_redirect_uri: str | None = "http://localhost:8000/api/auth/callback"
+    oauth_session_max_age_seconds: int = 86400
 
     # How long (in seconds) GitHub responses are cached in memory. 0 to disable.
     github_cache_ttl: int = 300
@@ -58,15 +75,8 @@ class Settings(BaseSettings):
     # Maximum number of repository pages to fetch per user analysis.
     github_max_repo_pages: int = 3
 
-    # -------------------------------------------------------------------------
-    # Feature Flags (Issue #339)
-    # Default to False in production for safe gradual rollout of unreleased features.
-    # -------------------------------------------------------------------------
-    feature_pasted_text_analysis: bool = False
-    feature_repository_selection: bool = False
-    feature_starred_repo_interests: bool = False
-    feature_username_autocomplete: bool = False
-    feature_ai_explanations: bool = False
+    # Concurrency limit for parallel repository details & manifest fetching (Issue #337)
+    github_concurrency_limit: int = 5
 
     # Items per page requested from GitHub API (maximum allowed by GitHub is 100).
     github_repos_per_page: int = 100
@@ -93,20 +103,45 @@ class Settings(BaseSettings):
     api_rate_limit_burst: int = 25
 
     # -------------------------------------------------------------------------
+    # Issue Filtering Configuration (Issue #25 extension)
+    # -------------------------------------------------------------------------
+    # Skip issues that already have one or more assignees assigned
+    issue_filter_skip_assigned: bool = True
+    # Skip issues belonging to archived repositories
+    issue_filter_skip_archived: bool = True
+    # Maximum days of repository inactivity allowed before issues are skipped (0 to disable)
+    issue_filter_max_repo_inactive_days: int = 90
+    # Optional path to JSON configuration file overriding filter thresholds
+    issue_filter_config_path: str = "data/issue_filters.json"
+
+    # -------------------------------------------------------------------------
     # AI Analysis Configuration
     # -------------------------------------------------------------------------
     ai_api_key: str | None = None
     ai_model: str = "gpt-4o-mini"
 
     # -------------------------------------------------------------------------
-    # Logging Configuration
+    # Logging & Metrics Configuration (Issue #452)
     # -------------------------------------------------------------------------
     log_level: str = "INFO"
     log_json_format: bool = True
+    metrics_enabled: bool = False
 
     # -------------------------------------------------------------------------
     # Validators
     # -------------------------------------------------------------------------
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def parse_log_level(cls, value: Any) -> str:
+        """Parse, validate, and normalize configured log level from LOG_LEVEL env var."""
+        if isinstance(value, str):
+            clean = value.strip().upper()
+            if clean == "WARN":
+                return "WARNING"
+            if clean in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+                return clean
+        return "INFO"
+
     @field_validator(
         "allowed_hosts",
         "cors_origins",
@@ -125,7 +160,9 @@ class Settings(BaseSettings):
                 try:
                     parsed = json.loads(clean)
                     if isinstance(parsed, list):
-                        return [str(item).strip() for item in parsed if str(item).strip()]
+                        return [
+                            str(item).strip() for item in parsed if str(item).strip()
+                        ]
                 except json.JSONDecodeError:
                     pass
             return [item.strip() for item in clean.split(",") if item.strip()]
@@ -143,11 +180,16 @@ class Settings(BaseSettings):
         if self.debug is None:
             self.debug = False if is_prod else True
 
+        if self.api_docs_enabled is None:
+            self.api_docs_enabled = not is_prod
+
         # Resolve the HSTS default: on for production, off for local HTTP development
         if self.security_hsts_seconds is None:
             self.security_hsts_seconds = 31536000 if is_prod else 0
         if self.security_hsts_seconds < 0:
-            raise ValueError("SECURITY_HSTS_SECONDS must be 0 or a positive number of seconds.")
+            raise ValueError(
+                "SECURITY_HSTS_SECONDS must be 0 or a positive number of seconds."
+            )
 
         # 2. Strict production enforcement
         if is_prod:

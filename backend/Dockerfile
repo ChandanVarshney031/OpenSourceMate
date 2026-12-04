@@ -1,45 +1,61 @@
-# syntax=docker/dockerfile:1
-FROM python:3.12-slim
+# ==============================================================================
+# OpenSourceMate Backend Dockerfile (FastAPI)
+# ==============================================================================
+# Multi-stage build with non-root security user and slim base image
+# ==============================================================================
 
-# Prevent Python from writing .pyc files and enable unbuffered logging
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PORT=8000
+FROM python:3.12-slim AS builder
 
 WORKDIR /app
 
-# Install curl for container health checks and clean up apt cache
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Create a non-root system user and group for container security
-RUN groupadd --gid 10001 appgroup \
-    && useradd --uid 10001 --gid appgroup --shell /bin/bash --create-home appuser
+COPY requirements.txt requirements-dev.txt requirements-optional.txt ./
+COPY requirements/ requirements/
 
-# Copy dependency specifications first to leverage Docker layer caching
-COPY requirements.txt ./
-COPY requirements/ ./requirements/
+# Install production base requirements into wheels / virtual environment
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
-# Install Python dependencies (no secrets baked into image)
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt
+# Final runtime image
+FROM python:3.12-slim AS runner
 
-# Copy application code and project configuration
-COPY app/ ./app/
-COPY pyproject.toml ./
+WORKDIR /app
 
-# Ensure ownership by non-root user
-RUN chown -R appuser:appgroup /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ENVIRONMENT=development \
+    PORT=8000
 
-# Switch to non-root user
+# Install curl for HEALTHCHECK
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create dedicated non-root user and group
+RUN groupadd -g 1001 appgroup && \
+    useradd -u 1001 -g appgroup -s /bin/bash -m appuser
+
+# Copy installed Python packages from builder
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Copy backend application source
+COPY --chown=appuser:appgroup . /app
+
+# Switch to non-root user (Acceptance criterion)
 USER appuser
 
 EXPOSE 8000
 
-# Health check against FastAPI health endpoint
+# Docker healthcheck using liveness endpoint
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/health || exit 1
+    CMD curl -f http://localhost:8000/health || exit 1
 
-# Start FastAPI with Uvicorn bound to 0.0.0.0
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

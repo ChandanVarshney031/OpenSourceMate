@@ -23,6 +23,14 @@ export interface GitHubUserProfile {
 
 export type ProficiencyLevel = "Learning" | "Comfortable" | "Strong";
 
+export interface SkillEvidenceRepository {
+  name: string;
+  url?: string | null;
+  bytes?: number | null;
+  share?: number | null;
+  last_updated?: string | null;
+}
+
 export interface SkillItem {
   name: string;
   repository_count: number;
@@ -33,6 +41,7 @@ export interface SkillItem {
   proficiency_score?: number;
   proficiency_reason?: string;
   group?: string | null;
+  evidence?: SkillEvidenceRepository[];
 }
 
 export interface UserSkillsResponse {
@@ -40,6 +49,19 @@ export interface UserSkillsResponse {
   skills: SkillItem[];
   total_repositories_analyzed: number;
   analyzed_at?: string;
+}
+
+export interface ContributorProgram {
+  id: string;
+  name: string;
+  description?: string;
+  labels: string[];
+  topics: string[];
+  website?: string;
+}
+
+export interface ProgramsResponse {
+  programs: ContributorProgram[];
 }
 
 export interface IssueRecommendation {
@@ -52,6 +74,9 @@ export interface IssueRecommendation {
   comments: number;
   created_at: string;
   updated_at: string;
+  body?: string;
+  author?: string;
+  number?: number;
   language?: string;
   match_score?: number;
   score?: number;
@@ -63,13 +88,59 @@ export interface IssueRecommendation {
   is_mock?: boolean;
   is_learning_mode?: boolean;
   learning_skill?: string;
+  topics?: string[];
+  programs?: string[];
+}
+
+export interface AuthUserStatus {
+  authenticated: boolean;
+  username?: string | null;
+  avatar_url?: string | null;
+  using_visitor_token: boolean;
 }
 
 export interface MatchedIssuesResponse {
   username: string;
   skills?: string[];
+  program?: string;
   recommendations: IssueRecommendation[];
   total?: number;
+  next_cursor?: number | null;
+  limit?: number;
+}
+
+export interface RecommendedRepositoryIssueSummary {
+  id: number;
+  title: string;
+  url: string;
+  labels: string[];
+  updated_at?: string | null;
+}
+
+export interface RecommendedRepository {
+  repository: string;
+  url: string;
+  issues_url: string;
+  description?: string | null;
+  primary_language?: string | null;
+  good_first_issue_count: number;
+  last_activity?: string | null;
+  last_activity_label?: string;
+  matched_skills: string[];
+  skill_overlap_count: number;
+  overlap_score: number;
+  stars?: number | null;
+  archived?: boolean;
+  matching_issues?: RecommendedRepositoryIssueSummary[];
+}
+
+export interface MatchedRepositoriesResponse {
+  username: string;
+  skills: string[];
+  repositories: RecommendedRepository[];
+  total: number;
+  next_cursor?: number | null;
+  limit: number;
 }
 
 export interface RepositoryItem {
@@ -89,11 +160,54 @@ export interface UserRepositoriesResponse {
   repositories: RepositoryItem[];
 }
 
+export interface RepositoryLanguageBreakdown {
+  name: string;
+  percentage: number;
+}
+
+export interface RepositoryDetails {
+  repository: string;
+  owner: string;
+  name: string;
+  description: string | null;
+  url: string;
+  stars: number;
+  forks: number;
+  open_issues_count: number;
+  languages: string[];
+  language_breakdown?: RepositoryLanguageBreakdown[];
+  last_commit_date: string | null;
+  contributing_url: string | null;
+  default_branch?: string | null;
+  license?: string | null;
+  topics?: string[];
+  cached?: boolean;
+}
+
 export interface HealthResponse {
   status: string;
   service: string;
   version: string;
   timestamp?: string;
+}
+
+export interface ExternalPrItem {
+  id: number;
+  title: string;
+  html_url: string;
+  repository: string;
+  created_at?: string;
+  closed_at?: string;
+}
+
+export interface ExternalPrHistory {
+  username: string;
+  total_merged_prs: number;
+  repositories_count: number;
+  top_repositories: Array<{ repository: string; count: number }>;
+  recent_prs: ExternalPrItem[];
+  first_contribution_date?: string | null;
+  contributor_tier?: "newcomer" | "experienced" | string;
 }
 
 export interface ApiErrorDetail {
@@ -113,8 +227,8 @@ export interface CompleteAnalysisResult {
   profile: GitHubUserProfile;
   skills: UserSkillsResponse;
   issues?: MatchedIssuesResponse;
+  externalPrs?: ExternalPrHistory;
 }
-
 
 /**
  * Type-level utility guards and assertion helpers for strict typing (Issue #139).
@@ -127,7 +241,10 @@ export type Maybe<T> = T | null | undefined;
 /**
  * Asserts that a value is non-null and non-undefined.
  */
-export function assertNonNull<T>(val: Maybe<T>, message = "Value cannot be null or undefined"): asserts val is T {
+export function assertNonNull<T>(
+  val: Maybe<T>,
+  message = "Value cannot be null or undefined"
+): asserts val is T {
   if (val === null || val === undefined) {
     throw new TypeError(message);
   }

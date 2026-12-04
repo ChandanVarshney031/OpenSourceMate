@@ -41,6 +41,7 @@ The project is being developed with a focus on making open-source contribution d
   - [2. Run the frontend](#2-run-the-frontend)
   - [3. Run the backend](#3-run-the-backend)
   - [Run the backend tests](#run-the-backend-tests)
+- [🌐 Hosting & Deployment](docs/DEPLOYMENT.md)
 - [📡 API Endpoints & Error Handling](#-api-endpoints--error-handling)
   - [Health Check](#health-check)
   - [Unified Error Format](#unified-error-format)
@@ -150,7 +151,7 @@ OpenSourceMate/
 └── README.md
 ```
 
-> 📖 For detailed system design, component diagrams, and request flows, see [ARCHITECTURE.md](ARCHITECTURE.md).
+> 📖 For detailed system design, Mermaid request-flow/scoring diagrams, backend service boundaries, and caching architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (and [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ---
 
@@ -206,51 +207,21 @@ You can develop OpenSourceMate entirely in your browser or through VS Code with 
 
 ---
 
-### 🐳 Run with Docker Compose (Single Command)
+### Develop with Docker (One Command)
 
-Contributors can run both the frontend and backend with a single command from a clean clone, without needing to install or configure Python, Node.js, or virtual environments locally:
+You can run both the frontend and backend with a single command using Docker and Docker Compose with zero local toolchain dependencies:
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/Muskankr/OpenSourceMate.git
-cd OpenSourceMate
-
-# 2. Start all services
-docker compose up
+docker compose up --build
 ```
 
-Both services start automatically:
+- **Frontend**: `http://localhost:3000`
+- **Backend API**: `http://localhost:8000`
+- **Health check (Liveness)**: `http://localhost:8000/health`
+- **Readiness check (Upstream GitHub)**: `http://localhost:8000/ready`
+- **Interactive OpenAPI docs**: `http://localhost:8000/docs`
 
-- **Frontend UI:** [`http://localhost:3000`](http://localhost:3000)
-- **Backend API:** [`http://localhost:8000`](http://localhost:8000)
-- **Interactive OpenAPI Docs:** [`http://localhost:8000/docs`](http://localhost:8000/docs)
-
-The entire profile analysis and issue recommendation flow works out of the box with zero setup required.
-
-#### Environment Settings & Keeping Secrets Out of Images
-
-- **Clean-clone defaults:** Both containers boot with safe local development defaults. No API keys or credentials are required for local analysis.
-- **Configuring optional settings:** To elevate GitHub rate limits or enable AI-powered analysis, create a root `.env` or service-specific `backend/.env` file:
-  ```bash
-  # Windows PowerShell
-  Copy-Item .env.example .env
-  # macOS / Linux
-  cp .env.example .env
-  ```
-  Set your `GITHUB_TOKEN` or `AI_API_KEY`. Docker Compose automatically forwards these settings into the containers at runtime.
-- **Keeping secrets out of images:** Secrets and tokens are **never baked into image layers**. `.dockerignore` files for both root and individual services strictly exclude `.env`, `.env.*`, certificates, and private credentials.
-
-#### Common Docker Compose Commands
-
-| Command                           | Description                                         |
-| --------------------------------- | --------------------------------------------------- |
-| `docker compose up`               | Build (if necessary) and start frontend and backend |
-| `docker compose up -d`            | Start services in the background (detached mode)    |
-| `docker compose up --build`       | Rebuild images after changing code or dependencies  |
-| `docker compose down`             | Stop and remove running containers and network      |
-| `docker compose logs -f`          | Follow live aggregated logs from both services      |
-| `docker compose logs -f backend`  | Follow live logs from the backend only              |
-| `docker compose logs -f frontend` | Follow live logs from the frontend only             |
+Containers run safely as non-root users and automatically wire environment variables from `.env.example`.
 
 ---
 
@@ -306,6 +277,29 @@ The frontend will be available at:
 ```text
 http://localhost:3000
 ```
+
+### Offline Frontend Mock Mode (No Backend or GitHub Token Needed)
+
+To work on the UI without running the Python backend, network access, or a GitHub token, start the dev server with `NEXT_PUBLIC_MOCK_API=1` (or set it in `frontend/.env.local`; `NEXT_PUBLIC_USE_MOCKS=true` is also supported):
+
+```bash
+cd frontend
+NEXT_PUBLIC_MOCK_API=1 npm run dev
+```
+
+Mock handlers reuse recorded repository/profile fixtures in `fixtures/` and are automatically stripped from production builds (`NODE_ENV === "production"`). Search these special usernames in mock mode to preview specific UI states:
+
+| Username | Scenario |
+|---|---|
+| `octocat`, `tiangolo`, `torvalds`, `gaearon` | Populated profiles, skills, repositories, and matched issues |
+| `empty`, `empty-results` | Valid profile with zero repositories, skills, or matched issues (empty state) |
+| `no-issues` | Populated profile and skills with zero matched issues |
+| `newbie-contributor`, `forks-only-dev` | Recorded fixtures for zero-repo and fork-only GitHub accounts |
+| `not-found`, `404` | HTTP `404` GitHub user not found error state |
+| `rate-limited`, `403`, `429` | Rate limit exceeded state with `X-RateLimit-Reset` |
+| `server-error`, `500` | HTTP `500` internal server error state |
+
+See [docs/mock-api.md](docs/mock-api.md) for all mocked routes and standalone `npm run mock-server` usage.
 
 ---
 
@@ -367,6 +361,10 @@ http://localhost:8000
 
 Interactive OpenAPI documentation (Swagger UI) is accessible at `http://localhost:8000/docs`.
 
+API documentation defaults off in production. Set `API_DOCS_ENABLED=true` only when you intend to expose it; `false` also disables it in development. [Documentation policy and offline schema check](docs/api-v1-and-openapi-docs.md).
+
+For automated schema-based property testing, see [API Contract Testing with Schemathesis](docs/schemathesis-api-contract-testing.md).
+
 For curl, Python and JavaScript examples of every endpoint, plus a Bruno request collection, see [API Usage Examples](docs/api-usage-examples.md).
 
 ### Run the backend tests
@@ -378,9 +376,80 @@ pip install -r requirements-dev.txt
 pytest --cov=app --cov-report=term-missing
 ```
 
+Run property-based OpenAPI contract tests:
+
+```bash
+pytest tests/test_schemathesis_contract.py -v
+```
+
 A minimum 80% coverage threshold is enforced by CI.
 
 > Backend setup is currently evolving. More detailed setup instructions and environment configuration will be documented as the project develops.
+
+---
+
+## 💻 Terminal CLI Interface
+
+OpenSourceMate includes an installable command-line interface (CLI) to query recommendations directly from the terminal or automate discovery in scripts and workflows.
+
+### Installation
+
+Install the package in editable mode from the `backend/` directory:
+
+```bash
+cd backend
+pip install -e .
+```
+
+### Usage
+
+Run recommendations using either the console script `opensourcemate` or the module execution `python -m opensourcemate`:
+
+```bash
+# Recommended issues formatted as an aligned terminal table
+opensourcemate recommend <username>
+# or
+python -m opensourcemate recommend <username>
+```
+
+#### Options & Flags
+
+| Flag | Description | Default |
+|---|---|---|
+| `--limit, -n <int>` | Maximum number of top recommendations to display | `10` |
+| `--language, -l <string>` | Filter recommendations by programming language (e.g. `python`, `typescript`) | None |
+| `--json` | Output results in structured JSON format | `false` |
+| `--token <string>` | GitHub Personal Access Token (can also be provided via `GITHUB_TOKEN` env var) | None |
+
+#### Examples
+
+```bash
+# Retrieve top 5 matches for a user
+opensourcemate recommend octocat --limit 5
+
+# Filter for Python issues
+opensourcemate recommend octocat --language Python
+
+# Output as valid JSON (piped to jq or files)
+opensourcemate recommend octocat --json > recommendations.json
+
+# Provide a personal GitHub token to avoid rate limits
+GITHUB_TOKEN=ghp_yourToken opensourcemate recommend octocat
+```
+
+> 🔒 **Security Notice**: Tokens are read securely from the environment or flag and are never printed or leaked in output or error messages.
+
+---
+
+## 🌐 Hosting & Deployment
+
+Want to host your own instance of **OpenSourceMate**? Follow our [Deployment & Self-Hosting Guide](docs/DEPLOYMENT.md) for step-by-step free-tier instructions (**Vercel** for the frontend, **Render** or **Railway** for the backend, plus Docker Compose), all required environment variables, and a **GitHub Token & CORS Checklist**.
+
+| Service | Free-Tier Host | One-Click Deploy |
+|---|---|---|
+| **Backend** (FastAPI) | Render (via [`render.yaml`](render.yaml)) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Muskankr/OpenSourceMate) |
+| **Backend** (FastAPI) | Railway (Root Dir `backend`) | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) |
+| **Frontend** (Next.js) | Vercel (Root Dir `frontend`) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FMuskankr%2FOpenSourceMate&root-directory=frontend&env=NEXT_PUBLIC_API_URL,NEXT_PUBLIC_SITE_URL&envDescription=URL%20of%20your%20deployed%20FastAPI%20backend%20and%20frontend%20site&project-name=opensourcemate-frontend&repository-name=opensourcemate) |
 
 ---
 
@@ -388,20 +457,17 @@ A minimum 80% coverage threshold is enforced by CI.
 
 For developer convenience, common tasks can be run directly from the repository root using `make` (macOS/Linux) or the PowerShell helper script (Windows):
 
-| Task                            | macOS / Linux (`make`) | Windows PowerShell (`.\scripts\dev.ps1`) |
-| ------------------------------- | ---------------------- | ---------------------------------------- |
-| **Run all with Docker Compose** | `make docker-up`       | `.\scripts\dev.ps1 docker-up`            |
-| **Stop Docker Compose**         | `make docker-down`     | `.\scripts\dev.ps1 docker-down`          |
-| **Build Docker images**         | `make docker-build`    | `.\scripts\dev.ps1 docker-build`         |
-| **Install all dependencies**    | `make install`         | `.\scripts\dev.ps1 install`              |
-| **Run frontend dev server**     | `make dev-frontend`    | `.\scripts\dev.ps1 dev-frontend`         |
-| **Run backend dev server**      | `make dev-backend`     | `.\scripts\dev.ps1 dev-backend`          |
-| **Run all linters**             | `make lint`            | `.\scripts\dev.ps1 lint`                 |
-| **Run code formatters**         | `make format`          | `.\scripts\dev.ps1 format`               |
-| **Run all tests**               | `make test`            | `.\scripts\dev.ps1 test`                 |
-| **Run backend tests**           | `make test-backend`    | `.\scripts\dev.ps1 test-backend`         |
-| **Run frontend tests**          | `make test-frontend`   | `.\scripts\dev.ps1 test-frontend`        |
-| **Clean cache files**           | `make clean`           | `.\scripts\dev.ps1 clean`                |
+| Task                         | macOS / Linux (`make`) | Windows PowerShell (`.\scripts\dev.ps1`) |
+| ---------------------------- | ---------------------- | ---------------------------------------- |
+| **Install all dependencies** | `make install`         | `.\scripts\dev.ps1 install`              |
+| **Run frontend dev server**  | `make dev-frontend`    | `.\scripts\dev.ps1 dev-frontend`         |
+| **Run backend dev server**   | `make dev-backend`     | `.\scripts\dev.ps1 dev-backend`          |
+| **Run all linters**          | `make lint`            | `.\scripts\dev.ps1 lint`                 |
+| **Run code formatters**      | `make format`          | `.\scripts\dev.ps1 format`               |
+| **Run all tests**            | `make test`            | `.\scripts\dev.ps1 test`                 |
+| **Run backend tests**        | `make test-backend`    | `.\scripts\dev.ps1 test-backend`         |
+| **Run frontend tests**       | `make test-frontend`   | `.\scripts\dev.ps1 test-frontend`        |
+| **Clean cache files**        | `make clean`           | `.\scripts\dev.ps1 clean`                |
 
 ---
 
@@ -434,6 +500,32 @@ GET /api/health/diagnostics
 
 Returns detailed diagnostic metrics including GitHub API connectivity and cache performance.
 
+### Structured Logging & Metrics (Issue #452)
+
+- **Request ID Tracking**: Every HTTP request receives or preserves an `X-Request-ID` header. The request ID is passed through ContextVars to every log line emitted during the request's lifecycle.
+- **Structured JSON Logs**: When `LOG_JSON_FORMAT=true` (default), all logs are output as machine-readable JSON containing timestamp, log level, logger name, module/line number, message, request ID, and sanitized structured metadata.
+- **Sensitive Data Redaction**: Tokens (e.g. `ghp_*`, `Bearer *`, `github_token`, passwords) are masked as `[REDACTED_TOKEN]` or `[REDACTED]` and never printed in standard or error output.
+- **Metrics Endpoint (`/metrics`)**: Disabled by default. When enabled via `METRICS_ENABLED=true`, provides aggregated runtime metrics:
+  ```json
+  {
+    "requests": {
+      "total": 128,
+      "by_status": { "200": 124, "404": 4 },
+      "by_endpoint": { "GET /api/health": 40, "GET /api/v1/matching/users/octocat/issues": 88 },
+      "latency_ms": { "average": 42.15, "min": 1.2, "max": 240.5 }
+    },
+    "github": {
+      "requests_total": 52,
+      "errors_total": 0,
+      "rate_limit_errors": 0,
+      "timeouts": 0,
+      "upstream_5xx_errors": 0,
+      "average_latency_ms": 115.3,
+      "last_rate_limit_remaining": 4948
+    }
+  }
+  ```
+
 ### Unified Error Format
 
 All error responses across all API endpoints return a standardized JSON structure with machine-readable error codes and human-readable messages:
@@ -458,6 +550,16 @@ Common error codes:
 - `VALIDATION_ERROR` (HTTP 422): Request parameters or body payload failed schema validation.
 - `RATE_LIMIT_EXCEEDED` (HTTP 429): Upstream GitHub rate limit reached; includes `reset_at` timestamp.
 - `INTERNAL_SERVER_ERROR` (HTTP 500): Unhandled exception during processing.
+
+---
+
+## ⚡ Performance & Bundle Budgets (Issue #454)
+
+Continuous integration runs automated checks to protect application performance and prevent silent bundle bloat:
+
+- **Lighthouse CI**: Audits performance, accessibility, and best practices for the homepage and results view (`frontend/lighthouserc.json`).
+- **JavaScript Bundle Size Check**: Fails the build if any page's generated script payload exceeds the size threshold configured in `frontend/bundle-budget.json`.
+- **Updating Budgets**: See [docs/PERFORMANCE_BUDGETS.md](docs/PERFORMANCE_BUDGETS.md) for how to run audits locally and update budgets.
 
 ---
 
@@ -491,27 +593,31 @@ To configure your local environment:
 
 ### Supported Environment Variables
 
-| Variable                    | Location              | Required               | Description                                                                                                                                                                                                                                                                                                                           |
-| --------------------------- | --------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ENVIRONMENT`               | `backend/.env`        | Dev: No, Prod: No      | Target runtime environment: `development` (default), `production`, or `testing`. Controls security assertions and defaults.                                                                                                                                                                                                           |
-| `DEBUG`                     | `backend/.env`        | Dev: No, Prod: No      | Enables FastAPI debug mode. In development, defaults to `True`. In production, strictly defaults to `False` (setting `True` in production fails loudly).                                                                                                                                                                              |
-| `SECRET_KEY`                | `backend/.env`        | Dev: No, Prod: **Yes** | Cryptographic secret key for signing and security. In development, a default dev key is used. In production, **strictly required** (minimum 16 characters); startup fails loudly if unset or default.                                                                                                                                 |
-| `ALLOWED_HOSTS`             | `backend/.env`        | Dev: No, Prod: No      | Comma-separated list or JSON array of allowed HTTP Host headers for `TrustedHostMiddleware`. Safe default: `["*"]` (permits all hosts). In production, configure exact domain names.                                                                                                                                                  |
-| `CORS_ORIGINS`              | `backend/.env`        | Dev: No, Prod: No      | Comma-separated list or JSON array of allowed frontend origins. Default: `["http://localhost:3000", "http://127.0.0.1:3000", "https://open-source-mate-tawny.vercel.app"]`.                                                                                                                                                           |
-| `CORS_ALLOW_CREDENTIALS`    | `backend/.env`        | Dev: No, Prod: No      | Boolean indicating whether cross-origin cookies and authorization headers are supported. Safe default: `False`.                                                                                                                                                                                                                       |
-| `CORS_ALLOW_METHODS`        | `backend/.env`        | Dev: No, Prod: No      | Comma-separated list or JSON array of permitted HTTP methods. Default: `["*"]`.                                                                                                                                                                                                                                                       |
-| `CORS_ALLOW_HEADERS`        | `backend/.env`        | Dev: No, Prod: No      | Comma-separated list or JSON array of permitted HTTP headers. Default: `["*"]`.                                                                                                                                                                                                                                                       |
-| `GITHUB_TOKEN`              | `backend/.env`        | Dev: No, Prod: No      | GitHub Personal Access Token (classic or fine-grained). Raises GitHub REST API rate limits from 60 to 5,000 requests/hour. Safe default: empty (unauthenticated requests). To obtain one, navigate to GitHub **Settings > Developer Settings > Personal access tokens** and generate a token (public read-only access is sufficient). |
-| `GITHUB_CACHE_TTL`          | `backend/.env`        | Dev: No, Prod: No      | In-memory cache duration (in seconds) for GitHub profile and repository API responses. Safe default: `300` (5 minutes). Set to `0` to disable in-memory caching during development.                                                                                                                                                   |
-| `GITHUB_MAX_REPO_PAGES`     | `backend/.env`        | Dev: No, Prod: No      | Maximum number of pagination calls permitted per user profile fetch. Safe default: `3`.                                                                                                                                                                                                                                               |
-| `GITHUB_REPOS_PER_PAGE`     | `backend/.env`        | Dev: No, Prod: No      | Number of repositories requested per page from the GitHub API (maximum allowed by GitHub is 100). Safe default: `100`.                                                                                                                                                                                                                |
-| `GITHUB_MAX_REPOS_CAP`      | `backend/.env`        | Dev: No, Prod: No      | Sensible ceiling for total repositories analyzed per user profile. Safe default: `300`.                                                                                                                                                                                                                                               |
-| `AI_API_KEY`                | `backend/.env`        | Dev: No, Prod: No      | OpenAI API key used for optional AI-powered issue analysis (`/api/ai/analyze-issue`). Safe default: empty (AI analysis endpoints return graceful fallback recommendations without errors). To obtain one, generate an API key at [platform.openai.com](https://platform.openai.com/).                                                 |
-| `AI_MODEL`                  | `backend/.env`        | Dev: No, Prod: No      | Model name passed to OpenAI when `AI_API_KEY` is set. Safe default: `gpt-4o-mini`.                                                                                                                                                                                                                                                    |
-| `GEMINI_API_KEY`            | `backend/.env`        | Dev: No, Prod: No      | Optional Google Gemini API key supported by `AISettings`. Safe default: empty.                                                                                                                                                                                                                                                        |
-| `OSM_MAX_EXPLANATION_WORDS` | `backend/.env`        | Dev: No, Prod: No      | Maximum word count for AI-generated issue match explanations. Safe default: `50`.                                                                                                                                                                                                                                                     |
-| `OSM_USE_EMBEDDINGS`        | `backend/.env`        | Dev: No, Prod: No      | Flag (`true`/`false`) to enable optional semantic sentence-transformers embeddings for issue matching. Safe default: `false`.                                                                                                                                                                                                         |
-| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: No, Prod: **Yes** | Base URL of the FastAPI backend server accessed by the Next.js frontend. Safe default: `http://localhost:8000`. In production, set to your deployed backend API URL.                                                                                                                                                                  |
+| Variable | Location | Required | Description |
+|---|---|---|---|
+| `ENVIRONMENT` | `backend/.env` | Dev: No, Prod: No | Target runtime environment: `development` (default), `production`, or `testing`. Controls security assertions and defaults. |
+| `DEBUG` | `backend/.env` | Dev: No, Prod: No | Enables FastAPI debug mode. In development, defaults to `True`. In production, strictly defaults to `False` (setting `True` in production fails loudly). |
+| `SECRET_KEY` | `backend/.env` | Dev: No, Prod: **Yes** | Cryptographic secret key for signing and security. In development, a default dev key is used. In production, **strictly required** (minimum 16 characters); startup fails loudly if unset or default. |
+| `ALLOWED_HOSTS` | `backend/.env` | Dev: No, Prod: No | Comma-separated list or JSON array of allowed HTTP Host headers for `TrustedHostMiddleware`. Safe default: `["*"]` (permits all hosts). In production, configure exact domain names. |
+| `CORS_ORIGINS` | `backend/.env` | Dev: No, Prod: No | Comma-separated list or JSON array of allowed frontend origins. Default: `["http://localhost:3000", "http://127.0.0.1:3000", "https://open-source-mate-tawny.vercel.app"]`. |
+| `CORS_ALLOW_CREDENTIALS` | `backend/.env` | Dev: No, Prod: No | Boolean indicating whether cross-origin cookies and authorization headers are supported. Safe default: `False`. |
+| `CORS_ALLOW_METHODS` | `backend/.env` | Dev: No, Prod: No | Comma-separated list or JSON array of permitted HTTP methods. Default: `["*"]`. |
+| `CORS_ALLOW_HEADERS` | `backend/.env` | Dev: No, Prod: No | Comma-separated list or JSON array of permitted HTTP headers. Default: `["*"]`. |
+| `GITHUB_TOKEN` | `backend/.env` | Dev: No, Prod: No | GitHub Personal Access Token (classic or fine-grained). Raises GitHub REST API rate limits from 60 to 5,000 requests/hour. Safe default: empty (unauthenticated requests). To obtain one, navigate to GitHub **Settings > Developer Settings > Personal access tokens** and generate a token (public read-only access is sufficient). |
+| `GITHUB_CACHE_TTL` | `backend/.env` | Dev: No, Prod: No | In-memory cache duration (in seconds) for GitHub profile and repository API responses. Safe default: `300` (5 minutes). Set to `0` to disable in-memory caching during development. |
+| `GITHUB_MAX_REPO_PAGES` | `backend/.env` | Dev: No, Prod: No | Maximum number of pagination calls permitted per user profile fetch. Safe default: `3`. |
+| `GITHUB_REPOS_PER_PAGE` | `backend/.env` | Dev: No, Prod: No | Number of repositories requested per page from the GitHub API (maximum allowed by GitHub is 100). Safe default: `100`. |
+| `GITHUB_MAX_REPOS_CAP` | `backend/.env` | Dev: No, Prod: No | Sensible ceiling for total repositories analyzed per user profile. Safe default: `300`. |
+| `AI_API_KEY` | `backend/.env` | Dev: No, Prod: No | OpenAI API key used for optional AI-powered issue analysis (`/api/ai/analyze-issue`). Safe default: empty (AI analysis endpoints return graceful fallback recommendations without errors). To obtain one, generate an API key at [platform.openai.com](https://platform.openai.com/). |
+| `AI_MODEL` | `backend/.env` | Dev: No, Prod: No | Model name passed to OpenAI when `AI_API_KEY` is set. Safe default: `gpt-4o-mini`. |
+| `GEMINI_API_KEY` | `backend/.env` | Dev: No, Prod: No | Optional Google Gemini API key supported by `AISettings`. Safe default: empty. |
+| `OSM_MAX_EXPLANATION_WORDS` | `backend/.env` | Dev: No, Prod: No | Maximum word count for AI-generated issue match explanations. Safe default: `50`. |
+| `OSM_USE_EMBEDDINGS` | `backend/.env` | Dev: No, Prod: No | Flag (`true`/`false`) to enable optional semantic sentence-transformers embeddings for issue matching. Safe default: `false`. |
+| `LOG_LEVEL` | `backend/.env` | Dev: No, Prod: No | Logging level threshold (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). Safe default: `INFO`. |
+| `LOG_JSON_FORMAT` | `backend/.env` | Dev: No, Prod: No | Format log entries as machine-readable JSON lines carrying consistent `request_id` context. Safe default: `true`. |
+| `METRICS_ENABLED` | `backend/.env` | Dev: No, Prod: No | Enable `/metrics` endpoint exposing request counts, latencies, and GitHub error counters. Safe default: `false`. |
+| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Dev: No, Prod: **Yes** | Base URL of the FastAPI backend server accessed by the Next.js frontend. Safe default: `http://localhost:8000`. In production, set to your deployed backend API URL. |
+| `NEXT_PUBLIC_MOCK_API` | `frontend/.env.local` | Dev: No, Prod: No | Set to `1` (or `NEXT_PUBLIC_USE_MOCKS=true`) to serve recorded fixtures offline without a backend or GitHub token. Automatically excluded from production builds (`NODE_ENV === "production"`). |
 
 > **Framework & Dev/Prod Notes:**
 >
@@ -675,7 +781,7 @@ For larger changes, please submit an [RFC Proposal](.github/ISSUE_TEMPLATE/propo
 
 Need help setting up OpenSourceMate, debugging an issue, or understanding the project?
 
-- **Q&A & Discussions**: Ask questions, discuss architectures, or share ideas in [GitHub Discussions](https://github.com/Muskankr/OpenSourceMate/discussions).
+- **Q&A & Discussions**: When the repository’s Discussions tab is enabled, use it to ask questions, discuss architectures, or share ideas. See [support guidance](SUPPORT.md) for the appropriate channels.
 - **Bug Reports**: Open a [GitHub Issue](https://github.com/Muskankr/OpenSourceMate/issues) with reproduction steps and sanitized logs.
 - **Important**: Never post API keys, access tokens, or private secrets in public issues or discussions.
 

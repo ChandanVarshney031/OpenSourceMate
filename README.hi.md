@@ -39,6 +39,7 @@ OpenSourceMate एक AI-संचालित ओपन-सोर्स यो�
   - [2. फ्रंटएंड चलाएं (Run the frontend)](#2-फ्रंटएंड-चलाएं-run-the-frontend)
   - [3. बैकएंड चलाएं (Run the backend)](#3-बैकएंड-चलाएं-run-the-backend)
   - [बैकएंड टेस्ट चलाएं (Run the backend tests)](#बैकएंड-टेस्ट-चलाएं-run-the-backend-tests)
+- [🌐 होस्टिंग और डिप्लॉयमेंट (Hosting & Deployment)](docs/DEPLOYMENT.md)
 - [⚡ रूट डेवलपमेंट कमांड्स (Makefile & PowerShell)](#-रूट-डेवलपमेंट-कमांड्स-makefile--powershell)
 - [📡 API एंडपॉइंट्स और एरर हैंडलिंग (API Endpoints & Error Handling)](#-api-एंडपॉइंट्स-और-एरर-हैंडलिंग-api-endpoints--error-handling)
   - [हेल्थ चेक (Health Check)](#हेल्थ-चेक-health-check)
@@ -149,7 +150,7 @@ OpenSourceMate/
 └── README.md
 ```
 
-> 📖 विस्तृत सिस्टम डिज़ाइन, कंपोनेंट आरेख और अनुरोध प्रवाह (request flows) के लिए [ARCHITECTURE.md](ARCHITECTURE.md) देखें।
+> 📖 विस्तृत सिस्टम डिज़ाइन, Mermaid अनुरोध-प्रवाह/स्कोरिंग आरेख, बैकएंड सेवा सीमाओं और कैशिंग आर्किटेक्चर के लिए [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (और [ARCHITECTURE.md](ARCHITECTURE.md)) देखें।
 
 ---
 
@@ -284,6 +285,17 @@ npm run dev
 http://localhost:3000
 ```
 
+### ऑफलाइन फ्रंटएंड मॉक मोड (बैकएंड या GitHub टोकन के बिना)
+
+बिना Python बैकएंड, नेटवर्क एक्सेस या GitHub टोकन के UI पर काम करने के लिए `NEXT_PUBLIC_MOCK_API=1` के साथ डेव सर्वर शुरू करें (`NEXT_PUBLIC_USE_MOCKS=true` भी समर्थित है)। प्रोडक्शन बिल्ड (`NODE_ENV === "production"`) से मॉक लेयर स्वचालित रूप से बाहर रहती है:
+
+```bash
+cd frontend
+NEXT_PUBLIC_MOCK_API=1 npm run dev
+```
+
+मॉक मोड में विशिष्ट UI स्थितियाँ जाँचने के लिए इन विशेष यूज़रनेम्स को खोजें (`octocat`, `tiangolo`, `torvalds`, `gaearon`, `empty`, `empty-results`, `no-issues`, `newbie-contributor`, `forks-only-dev`, `not-found`/`404`, `rate-limited`/`403`/`429`, `server-error`/`500`) — पूरा विवरण [docs/mock-api.md](docs/mock-api.md) में देखें।
+
 ---
 
 ## 3. बैकएंड चलाएं (Run the backend)
@@ -344,6 +356,8 @@ http://localhost:8000
 
 इंटरएक्टिव OpenAPI दस्तावेज़ीकरण (Swagger UI) `http://localhost:8000/docs` पर उपलब्ध है।
 
+Production में API documentation डिफ़ॉल्ट रूप से बंद है। उसे जानबूझकर उपलब्ध कराने के लिए `API_DOCS_ENABLED=true` सेट करें; `false` development में भी उसे बंद करता है। [Documentation policy और offline schema check](docs/api-v1-and-openapi-docs.md)।
+
 प्रत्येक एंडपॉइंट के curl, Python और JavaScript उदाहरणों और Bruno अनुरोध संग्रह के लिए [API Usage Examples](docs/api-usage-examples.md) देखें।
 
 ### बैकएंड टेस्ट चलाएं (Run the backend tests)
@@ -358,6 +372,12 @@ pytest --cov=app --cov-report=term-missing
 CI द्वारा न्यूनतम 80% कवरेज सीमा (coverage threshold) अनिवार्य की गई है।
 
 > बैकएंड सेटअप वर्तमान में निरंतर विकसित हो रहा है। प्रोजेक्ट के आगे बढ़ने के साथ अधिक विस्तृत सेटअप निर्देश और एनवायरनमेंट कॉन्फ़िगरेशन प्रलेखित किए जाएंगे।
+
+---
+
+## 🌐 होस्टिंग और डिप्लॉयमेंट (Hosting & Deployment)
+
+क्या आप **OpenSourceMate** का अपना इंस्टेंस होस्ट करना चाहते हैं? Vercel (फ्रंटएंड), Render / Railway (बैकएंड), Docker Compose, सभी आवश्यक एनवायरनमेंट वेरिएबल्स और **GitHub Token व CORS चेकलिस्ट** के लिए हमारी [Deployment & Self-Hosting Guide](docs/DEPLOYMENT.md) देखें।
 
 ---
 
@@ -485,7 +505,8 @@ OpenSourceMate Next.js फ्रंटएंड और FastAPI बैकएं�
 | `GEMINI_API_KEY`            | `backend/.env`        | Dev: नहीं, Prod: नहीं    | `AISettings` द्वारा समर्थित वैकल्पिक Google Gemini API कुंजी। सुरक्षित डिफ़ॉल्ट: खाली।                                                                                                                                                                                                                                                 |
 | `OSM_MAX_EXPLANATION_WORDS` | `backend/.env`        | Dev: नहीं, Prod: नहीं    | AI-जनरेटेड इश्यू मिलान स्पष्टीकरण के लिए अधिकतम शब्द गणना। सुरक्षित डिफ़ॉल्ट: `50`।                                                                                                                                                                                                                                                    |
 | `OSM_USE_EMBEDDINGS`        | `backend/.env`        | Dev: नहीं, Prod: नहीं    | इश्यू मिलान के लिए वैकल्पिक सिमेंटिक sentence-transformers एम्बेडिंग को सक्षम करने के लिए फ्लैग (`true`/`false`)। सुरक्षित डिफ़ॉल्ट: `false`।                                                                                                                                                                                          |
-| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: नहीं, Prod: **हाँ** | Next.js फ्रंटएंड द्वारा एक्सेस किया जाने वाला FastAPI बैकएंड सर्वर का बेस URL। सुरक्षित डिफ़ॉल्ट: `http://localhost:8000`। उत्पादन में, इसे अपने तैनात बैकएंड API URL पर सेट करें।                                                                                                                                                     |
+| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: नहीं, Prod: **हाँ** | Next.js फ्रंटएंड द्वारा एक्सेस किया जाने वाला FastAPI बैकएंड सर्वर का बेस URL। सुरक्षित डिफ़ॉल्ट: `http://localhost:8000`। उत्पादन में, इसे अपने तैनात बैकएंड API URL पर सेट करें। |
+| `NEXT_PUBLIC_MOCK_API`      | `frontend/.env.local` | Dev: नहीं, Prod: नहीं    | बिना बैकएंड या GitHub टोकन के रिकॉर्ड किए गए फिक्स्चर चलाने के लिए `1` सेट करें (`NEXT_PUBLIC_USE_MOCKS=true` भी समर्थित है); प्रोडक्शन बिल्ड में स्वतः बाहर रखा जाता है। |
 
 > **फ़्रेमवर्क और देव/उत्पादन नोट्स:**
 >
@@ -647,7 +668,7 @@ OpenSourceMate में योगदान देने वाले सभी 
 
 OpenSourceMate सेट करने, किसी समस्या को डिबग करने, या प्रोजेक्ट को समझने में सहायता चाहिए?
 
-- **प्रश्नोत्तर और चर्चाएं (Q&A & Discussions)**: [GitHub Discussions](https://github.com/Muskankr/OpenSourceMate/discussions) में प्रश्न पूछें, आर्किटेक्चर पर चर्चा करें, या विचार साझा करें।
+- **प्रश्नोत्तर और चर्चाएं (Q&A & Discussions)**: जब रिपॉज़िटरी का Discussions टैब सक्षम हो, तो उसमें प्रश्न पूछें, आर्किटेक्चर पर चर्चा करें, या विचार साझा करें। उपयुक्त चैनलों के लिए [सहायता दिशा-निर्देश](SUPPORT.md) देखें।
 - **बग रिपोर्ट (Bug Reports)**: पुनरुत्पादन चरणों और संवेदनशील जानकारी हटाए गए लॉग के साथ एक [GitHub Issue](https://github.com/Muskankr/OpenSourceMate/issues) खोलें।
 - **महत्वपूर्ण**: सार्वजनिक इश्यू या चर्चाओं में कभी भी API कुंजियाँ, एक्सेस टोकन या निजी पासवर्ड पोस्ट न करें।
 

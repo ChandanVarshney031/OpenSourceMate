@@ -8,10 +8,19 @@ import {
   type GitHubUserProfile,
   type UserSkillsResponse,
   type MatchedIssuesResponse,
+  type MatchedRepositoriesResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
+  type ProgramsResponse,
+  type RepositoryDetails,
+  type AuthUserStatus,
+  type ExternalPrHistory,
 } from "../types/api";
+import {
+  createGeneratedApiClient,
+  type GeneratedRequestOptions,
+} from "../generated/client";
 
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
@@ -142,6 +151,42 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
       ? endpoint
       : `${baseUrl}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
 
+  if (userSignal?.aborted) {
+    throw userSignal.reason || new DOMException("The user aborted a request.", "AbortError");
+  }
+
+  // Excluded from production builds via compile-time NODE_ENV check.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (process.env.NEXT_PUBLIC_MOCK_API === "1" ||
+      process.env.NEXT_PUBLIC_MOCK_API === "true" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "1" ||
+      process.env.NEXT_PUBLIC_USE_MOCKS === "true")
+  ) {
+    const { handleMockApiRequest } = await import("../mocks/handlers");
+    const mockRes = handleMockApiRequest(url, fetchOptions.method || "GET");
+    if (mockRes) {
+      if (mockRes.status >= 200 && mockRes.status < 300) {
+        return mockRes.body as T;
+      }
+      const errBody = mockRes.body as ApiErrorResponse | null;
+      throw new ApiClientError(
+        errBody?.error?.message ||
+          errBody?.detail ||
+          `Request failed with status ${mockRes.status}`,
+        mockRes.status,
+        errBody?.error?.code ||
+          (mockRes.status === 404
+            ? "NOT_FOUND"
+            : mockRes.status === 429
+              ? "RATE_LIMIT_EXCEEDED"
+              : "HTTP_ERROR"),
+        errBody?.reset_at || mockRes.headers["X-RateLimit-Reset"] || undefined,
+        errBody?.error?.details
+      );
+    }
+  }
+
   let attemptsLeft = retries;
 
   while (true) {
@@ -167,6 +212,7 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
 
     try {
       const response = await fetch(url, {
+        credentials: "include",
         ...fetchOptions,
         signal: internalController.signal,
       });
@@ -259,16 +305,30 @@ export async function typedRequest<T>(endpoint: string, options: RequestOptions 
   }
 }
 
+function getLegacyGeneratedClient(options?: RequestOptions) {
+  return createGeneratedApiClient(
+    <T>(endpoint: string, generatedInit?: GeneratedRequestOptions) =>
+      typedRequest<T>(endpoint, {
+        ...options,
+        ...generatedInit,
+      }),
+    { v1Prefix: "/api" }
+  );
+}
+
 /**
- * Fetches the GitHub developer profile for a given username.
+ * Fetches the GitHub developer profile for a given username via the generated OpenAPI client.
  */
 export async function fetchUserProfile(
   username: string,
   options?: RequestOptions & { refresh?: boolean }
 ): Promise<GitHubUserProfile> {
-  const clean = encodeURIComponent(username.trim());
-  const query = options?.refresh ? "?refresh=true" : "";
-  return typedRequest<GitHubUserProfile>(`/api/github/users/${clean}${query}`, options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiV1GithubUsersByUsername({
+    path: { username: username.trim() },
+    query: options?.refresh ? { refresh: true } : undefined,
+    signal: options?.signal,
+  }) as unknown as Promise<GitHubUserProfile>;
 }
 
 /**
@@ -288,11 +348,16 @@ export async function fetchUserSkills(
 
 export interface FetchMatchedIssuesOptions extends RequestOptions {
   skills?: string[];
+  program?: string;
+  limit?: number;
+  cursor?: number;
 }
 
 /**
  * Fetches open-source issue recommendations matching a user's skills.
- * Optionally accepts an explicit skills array to customize matched technologies.
+ * Optionally accepts an explicit skills array to customize matched technologies,
+ * a program identifier to filter for program-specific issues (e.g. NSoC, Hacktoberfest),
+ * and pagination parameters (limit, cursor) (Issue #481).
  */
 export async function fetchMatchedIssues(
   username: string,
@@ -307,6 +372,15 @@ export async function fetchMatchedIssues(
       options.skills.forEach((s) => query.append("skills", s));
     }
   }
+  if (options?.program) {
+    query.append("program", options.program);
+  }
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.cursor !== undefined) {
+    query.append("cursor", options.cursor.toString());
+  }
   const queryString = query.toString() ? `?${query.toString()}` : "";
   return typedRequest<MatchedIssuesResponse>(
     `/api/matching/users/${clean}/issues${queryString}`,
@@ -315,13 +389,65 @@ export async function fetchMatchedIssues(
 }
 
 /**
- * Fetches API health status and version information.
+ * Fetches supported contributor programs configuration.
+ */
+export async function fetchPrograms(options?: RequestOptions): Promise<ProgramsResponse> {
+  return typedRequest<ProgramsResponse>("/api/matching/programs", options);
+}
+
+/**
+ * Fetches cached repository details (description, stars, languages, last commit, open issues, CONTRIBUTING link)
+ * via the generated OpenAPI client.
+ */
+export async function fetchRepositoryDetails(
+  repository: string,
+  options?: RequestOptions & { refresh?: boolean }
+): Promise<RepositoryDetails> {
+  const parts = repository.trim().split("/").filter(Boolean);
+  const owner = parts[0];
+  const repo = parts[1];
+  if (!owner || !repo) {
+    throw new ApiClientError(`Invalid repository slug: "${repository}"`, 422, "VALIDATION_ERROR");
+  }
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiV1GithubReposByOwnerByRepo({
+    path: { owner, repo },
+    query: options?.refresh ? { refresh: true } : undefined,
+    signal: options?.signal,
+  }) as unknown as Promise<RepositoryDetails>;
+}
+
+/**
+ * Fetches API health status and version information via the generated OpenAPI client.
  */
 export async function fetchHealth(options?: RequestOptions): Promise<HealthResponse> {
-  return typedRequest<HealthResponse>("/api/health", options);
+  const client = getLegacyGeneratedClient(options);
+  return client.getApiHealth({ signal: options?.signal }) as Promise<HealthResponse>;
 }
 
 export const checkApiHealth = fetchHealth;
+
+/**
+ * Fetches external merged pull request contribution history for an analyzed user (Issues #192, #436).
+ */
+export async function fetchExternalPrs(
+  username: string,
+  options?: RequestOptions & { limit?: number; refresh?: boolean }
+): Promise<ExternalPrHistory> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<ExternalPrHistory>(
+    `/api/github/users/${clean}/external-prs${queryString}`,
+    options
+  );
+}
 
 /**
  * Coordinated search helper that cancels in-flight searches, fetches profile and skills,
@@ -359,4 +485,54 @@ export async function searchUser(
   }
 
   return { profile, skills, issues };
+}
+
+/**
+ * Fetches recommended non-archived repositories ranked by overlap with user skills (Issue #399).
+ */
+export async function fetchRecommendedRepositories(
+  username: string,
+  options?: RequestOptions & {
+    skills?: string[];
+    limit?: number;
+    cursor?: number;
+    refresh?: boolean;
+  }
+): Promise<MatchedRepositoriesResponse> {
+  const clean = encodeURIComponent(username.trim().replace(/^@/, ""));
+  const query = new URLSearchParams();
+  if (options?.skills && options.skills.length > 0) {
+    options.skills.forEach((s) => query.append("skills", s));
+  }
+  if (options?.limit !== undefined) {
+    query.append("limit", options.limit.toString());
+  }
+  if (options?.cursor !== undefined) {
+    query.append("cursor", options.cursor.toString());
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<MatchedRepositoriesResponse>(
+    `/api/matching/users/${clean}/repositories${queryString}`,
+    options
+  );
+}
+
+/**
+ * Fetches current OAuth authentication status of the visitor (Issue #482).
+ */
+export async function fetchAuthStatus(options?: RequestOptions): Promise<AuthUserStatus> {
+  return typedRequest<AuthUserStatus>("/api/auth/me", options);
+}
+
+/**
+ * Signs out of the current visitor session, clearing the HttpOnly cookie (Issue #482).
+ */
+export async function logoutUser(options?: RequestOptions): Promise<{ authenticated: boolean }> {
+  return typedRequest<{ authenticated: boolean }>("/api/auth/logout", {
+    method: "POST",
+    ...options,
+  });
 }

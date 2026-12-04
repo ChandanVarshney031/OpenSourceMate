@@ -1,49 +1,15 @@
-# ==============================================================================
-# Backend .dockerignore
-# ==============================================================================
-
-# Version control
-.git/
-.gitignore
-.github/
-
-# Secrets & environment files
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.coverage
+htmlcov
+coverage.xml
 .env
-.env.*
-.env*.local
-!.env.example
-*.pem
-*.key
-*.cert
-*.crt
-*.secret
-
-# Python cache & virtual environments
-__pycache__/
-*.py[cod]
-*$py.class
-.Python
+.venv
 env/
 venv/
-.venv/
-ENV/
-build/
-dist/
-*.egg-info/
-.pytest_cache/
-.coverage
-htmlcov/
-.mypy_cache/
-.ruff_cache/
-
-# Tests & evaluation (not required in production image)
-tests/
-evaluation/
-
-# IDE & OS
-.vscode/
-.idea/
-*.swp
-*.swo
+.git
+.github
 .DS_Store
-Thumbs.db
