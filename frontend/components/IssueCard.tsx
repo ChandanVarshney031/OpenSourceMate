@@ -382,11 +382,15 @@ export default function IssueCard({
             </div>
           )}
 
-          {/* First Pull Request Checklist (Issue #475) */}
-          <FirstPrChecklistPanel
+          {/* How to Contribute / First Pull Request Checklist (Issue #400 / #475) */}
+          <HowToContributePanel
             issue={issue}
             theme={theme}
-            hasContributing={KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false}
+            hasContributing={
+              (issue as any).hasContributing ??
+              (issue as any).has_contributing ??
+              KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false
+            }
           />
         </div>
 
