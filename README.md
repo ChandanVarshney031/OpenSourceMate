@@ -35,6 +35,7 @@ The project is being developed with a focus on making open-source contribution d
 - [🛠️ Tech Stack](#%EF%B8%8F-tech-stack)
 - [🚀 Getting Started](#-getting-started)
   - [Develop in GitHub Codespaces](#develop-in-github-codespaces)
+  - [🐳 Run with Docker Compose (Single Command)](#-run-with-docker-compose-single-command)
   - [Prerequisites](#prerequisites)
   - [1. Clone the repository](#1-clone-the-repository)
   - [2. Run the frontend](#2-run-the-frontend)
