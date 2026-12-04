@@ -1,65 +1,71 @@
-# OpenAPI TypeScript Type Generation
+# OpenAPI TypeScript Types & Thin Client Generation
 
 ## Overview
-As specified in Issue #268, OpenSourceMate features an automated code generation workflow that converts the backend's OpenAPI 3.1 schema into strongly-typed TypeScript interfaces (`frontend/types/generated-api.ts`).
+
+OpenSourceMate generates strongly-typed TypeScript interfaces, path maps (`ApiPaths`), and a thin typed API client (`createGeneratedApiClient`) directly from the backend's OpenAPI 3.1 schema (`backend/openapi.json`) into the committed [`frontend/generated/`](../frontend/generated/) folder (Issues #268, #526).
 
 This bridges the frontend and backend contracts:
-- Changing or removing a response field on the backend immediately surfaces a static TypeScript compilation error in the frontend.
-- API Client methods and UI components receive autocomplete and type checking directly from backend serializers.
+- Changing a route, query parameter, or Pydantic serializer field on the backend is flagged automatically in CI unless the schema and generated client are regenerated.
+- Migrated calls in [`frontend/utils/apiClient.ts`](../frontend/utils/apiClient.ts) (`fetchHealth`, `fetchUserProfile`, and `fetchRepositoryDetails`) inherit compiler-checked endpoint paths, parameters, and response types while preserving request cancellation, retries, and error handling.
 
 ---
 
 ## Architecture & Workflow
 
-```
-Backend (/openapi.json)
+```text
+FastAPI app.openapi() (backend/app/main.py + backend/app/schemas/)
         │
-        ▼ (read by)
-frontend/scripts/generate-types.mjs
+        ▼ (python -m app.openapi_validation --export openapi.json)
+backend/openapi.json
         │
-        ▼ (generates)
-frontend/types/generated-api.ts
+        ▼ (npm --prefix frontend run codegen:types)
+frontend/generated/
+  ├── api-types.ts   (OpenAPI component schemas + ApiPaths)
+  ├── client.ts      (thin createGeneratedApiClient wrapper)
+  └── index.ts       (re-exports)
         │
         ▼ (consumed by)
-frontend/utils/apiClient.ts & UI Components
+frontend/utils/apiClient.ts
 ```
 
 ---
 
 ## Commands
 
-### 1. Generate Types
-Generates `frontend/types/generated-api.ts` directly from the OpenAPI schema:
+### 1. Export Backend OpenAPI Schema
+
+From `backend/`, validate and write the updated OpenAPI snapshot whenever routes or Pydantic serializers change:
+
+```bash
+cd backend
+python -m app.openapi_validation --export openapi.json
+```
+
+### 2. Regenerate TypeScript Types & Thin Client
+
+Generates `frontend/generated/{api-types.ts,client.ts,index.ts}` and `frontend/types/generated-api.ts` directly from `backend/openapi.json`:
+
 ```bash
 npm --prefix frontend run codegen:types
 ```
 
-### 2. CI Verification Check
-Fails with exit code 1 if `frontend/types/generated-api.ts` is missing or out of sync with backend schema changes:
-```bash
-npm --prefix frontend run codegen:check
-```
+### 3. CI Verification Checks
 
----
+Both halves are enforced in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
 
-## CI Pipeline Integration
-In `.github/workflows/ci.yml`:
-```yaml
-- name: Verify TypeScript types are in sync with OpenAPI
-  run: npm run codegen:check
-```
-If a pull request introduces a schema modification without updating `frontend/types/generated-api.ts`, CI flags it before merging.
+- **Backend (`backend` job):** fails if live `app.openapi()` drifts from committed `backend/openapi.json`:
+  ```bash
+  python -m app.openapi_validation --verify-sync openapi.json
+  ```
+- **Frontend (`frontend` job):** fails if committed files in `frontend/generated/` are missing or stale relative to `backend/openapi.json`:
+  ```bash
+  npm run codegen:check
+  ```
 
 ---
 
 ## Unit Testing
-The code generator and type outputs are verified in `frontend/__tests__/openApiCodegen.test.ts`:
-- Nested property types, primitives, nullables, arrays, and records.
-- Enum conversions to TypeScript string union types.
-- JSDoc comment extraction.
-- Strong typing compliance with runtime objects.
 
-Run tests:
-```bash
-npm --prefix frontend test -- __tests__/openApiCodegen.test.ts
-```
+Code generation, `anyOf`/`allOf` schema parsing, thin client runtime execution, and FastAPI OpenAPI sync verification are tested in:
+- [`frontend/__tests__/openApiCodegen.test.ts`](../frontend/__tests__/openApiCodegen.test.ts)
+- [`backend/tests/test_openapi_codegen_sync.py`](../backend/tests/test_openapi_codegen_sync.py)

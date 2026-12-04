@@ -96,3 +96,9 @@ When adding essential new features, libraries, or internationalization data that
    - If adjusting Lighthouse target scores, update `frontend/lighthouserc.json`.
 4. **Document the Rationale in the PR**:
    - Include the `npm run check:bundle-budget` output before and after your changes.
+
+---
+
+## 4. Backend Concurrency & Analysis Load Testing
+
+For measuring backend concurrency, cache hit behavior, and analysis tail latency against mocked GitHub responses, see the [Backend Load Testing Guide](load-testing.md).

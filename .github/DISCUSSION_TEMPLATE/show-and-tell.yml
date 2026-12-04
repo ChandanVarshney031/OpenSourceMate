@@ -1,0 +1,34 @@
+title: "[Show & Tell]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Show and Tell
+        Share something cool you built with OpenSourceMate, a milestone you reached, a helpful script/workflow, or your first merged open-source contribution!
+
+  - type: textarea
+    id: showcase
+    attributes:
+      label: What Did You Build or Accomplish?
+      description: Tell the community about your contribution, demo, experiment, or open-source win.
+      placeholder: I used OpenSourceMate to discover my first issue in...
+    validations:
+      required: true
+
+  - type: input
+    id: links
+    attributes:
+      label: Related Links (PR, Issue, Demo, or Repo)
+      description: Optional link to a pull request, repository, or screenshot.
+      placeholder: https://github.com/Muskankr/OpenSourceMate/pull/...
+    validations:
+      required: false
+
+  - type: textarea
+    id: takeaways
+    attributes:
+      label: Key Takeaways or Feedback Wanted
+      description: Share lessons learned or invite feedback from the community.
+      placeholder: One tip I learned while working on this was...
+    validations:
+      required: false

@@ -16,6 +16,8 @@
     "codegen:check": "node scripts/generate-types.mjs --check",
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "test:visual": "playwright test e2e/componentsVisual.spec.ts e2e/visualRegression.spec.ts",
+    "test:visual:update": "playwright test e2e/componentsVisual.spec.ts e2e/visualRegression.spec.ts --update-snapshots",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "mock-server": "node scripts/mock-server.mjs",
