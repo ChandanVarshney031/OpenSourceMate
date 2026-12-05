@@ -241,6 +241,7 @@ async def get_matched_issues(
                 "matched_skills": match["matched_skills"],
                 "score_method": match["score_method"],
                 "freshness": match.get("freshness"),
+                "clarity": match.get("clarity"),
                 "_raw_score": match["raw_score"],
             }
         )

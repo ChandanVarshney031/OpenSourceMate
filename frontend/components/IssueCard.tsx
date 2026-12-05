@@ -6,6 +6,7 @@ import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
+import IssueClarityBadge from "./IssueClarityBadge";
 import FirstPrChecklistPanel from "./FirstPrChecklistPanel";
 import TimeAgo from "./TimeAgo";
 import { KNOWN_REPO_FRIENDLINESS } from "../utils/repoFriendliness";
@@ -188,6 +189,9 @@ export default function IssueCard({
             >
               {difficulty}
             </span>
+
+            {/* Deterministic Body Clarity Badge (Issue #520) */}
+            <IssueClarityBadge issue={issue} theme={theme} />
 
             {/* Learning Mode Badge */}
             {issue.is_learning_mode && (
