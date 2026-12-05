@@ -8,6 +8,7 @@ import PrintReportButton from "../components/PrintReportButton";
 import GitHubLink from "../components/GitHubLink";
 import UserAuthButton from "../components/UserAuthButton";
 import ProfileCard from "../components/ProfileCard";
+import ExampleProfilesRow from "../components/ExampleProfilesRow";
 import RecentSearches from "../components/RecentSearches";
 import RefreshAnalysisButton from "../components/RefreshAnalysisButton";
 import ServiceUnavailableBanner from "../components/ServiceUnavailableBanner";
@@ -812,7 +813,7 @@ export default function Home() {
           });
           return;
         }
-        if (err.status === 429) {
+        if (err.status === 429 || err.code === "RATE_LIMIT_EXCEEDED") {
           dispatchAnalyzer({
             type: "rate-limited",
             requestId,
@@ -1268,25 +1269,15 @@ export default function Home() {
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-                  <span className={theme === "dark" ? "text-gray-400" : "text-gray-600"}>
-                    {t("hero.tryExample", "Try an example:")}
-                  </span>
-                  {["torvalds", "gaearon", "sindresorhus"].map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      disabled={isAnalyzing}
-                      onClick={() => {
-                        setUsername(example);
-                        analyzeProfile(example);
-                      }}
-                      className="rounded-full border border-white/15 bg-white/5 px-3 py-1 font-medium transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      @{example}
-                    </button>
-                  ))}
-                </div>
+                <ExampleProfilesRow
+                  disabled={isAnalyzing}
+                  activeUsername={profile?.username}
+                  theme={theme}
+                  onSelect={(exampleUsername) => {
+                    setUsername(exampleUsername);
+                    analyzeProfile(exampleUsername);
+                  }}
+                />
 
                 <RecentSearches
                   searches={recentSearches}
