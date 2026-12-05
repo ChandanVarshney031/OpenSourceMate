@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ExportMenu from "../components/ExportMenu";
+import DownloadShareCardButton from "../components/DownloadShareCardButton";
 import PrintReportButton from "../components/PrintReportButton";
 import GitHubLink from "../components/GitHubLink";
 import UserAuthButton from "../components/UserAuthButton";
@@ -1484,6 +1485,21 @@ export default function Home() {
                           ? t("profile.linkCopied", "Link copied")
                           : t("profile.copyLink", "Copy link")}
                       </button>
+                      <DownloadShareCardButton
+                        username={profile.username}
+                        name={profile.name}
+                        skills={skills?.skills}
+                        activeSkillNames={activeSkills}
+                        matchCount={
+                          isViewingCached
+                            ? recommendations.length
+                            : totalRecommendations || recommendations.length
+                        }
+                        repositoriesCount={
+                          skills?.total_repositories_analyzed ?? profile.public_repositories
+                        }
+                        theme={theme}
+                      />
                       <button
                         type="button"
                         onClick={() => handleExport("markdown")}

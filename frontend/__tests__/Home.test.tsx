@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import Home from "../app/page";
+import * as shareCardUtils from "../utils/shareCard";
 
 jest.mock("../components/ContributorsWall", () => {
   return function MockContributorsWall() {
@@ -375,5 +376,66 @@ describe("Analyze Flow - Home Component", () => {
     expect(reportLink).toBeInTheDocument();
     expect(reportLink).toHaveAttribute("target", "_blank");
     expect(reportLink.getAttribute("href")).toContain("github.com");
+  });
+
+  it("renders Download card button after analysis and falls back gracefully on failure (#522)", async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => mockProfile,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => mockSkills,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => mockRecommendations,
+      });
+
+    const downloadSpy = jest
+      .spyOn(shareCardUtils, "downloadShareCardPng")
+      .mockResolvedValueOnce({
+        filename: "opensourcemate-octocat-card-2026-12-05.png",
+        altText: "OpenSourceMate summary card for The Octocat (@octocat)",
+      })
+      .mockRejectedValueOnce(new Error("Render failed"));
+
+    render(<Home />);
+
+    const input = screen.getByPlaceholderText(/Enter your GitHub username/i);
+    fireEvent.change(input, { target: { value: "octocat" } });
+    fireEvent.click(screen.getByRole("button", { name: /Analyze Profile/i }));
+
+    const downloadBtn = await screen.findByTestId("download-card-button");
+    expect(downloadBtn).toBeInTheDocument();
+
+    fireEvent.click(downloadBtn);
+
+    await waitFor(() => {
+      expect(downloadSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          username: "octocat",
+          name: "The Octocat",
+          activeSkillNames: ["TypeScript", "Python", "Go"],
+          matchCount: 1,
+        })
+      );
+    });
+
+    expect(await screen.findByTestId("download-card-status")).toHaveTextContent(
+      "Saved opensourcemate-octocat-card-2026-12-05.png"
+    );
+
+    // Trigger failure path and ensure friendly error message renders
+    fireEvent.click(downloadBtn);
+    expect(await screen.findByTestId("download-card-error")).toHaveTextContent(
+      /Unable to create your PNG card in this browser/i
+    );
+
+    downloadSpy.mockRestore();
   });
 });
