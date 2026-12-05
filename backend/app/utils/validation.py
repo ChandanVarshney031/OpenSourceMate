@@ -153,3 +153,98 @@ def validate_skill(skill: str | None) -> str:
             f"Invalid skill name '{skill}'. Must be 1-50 characters containing letters, numbers, +, #, ., -, or spaces."
         )
     return clean
+
+
+GITHUB_REPO_NAME_REGEX = re.compile(r"^[a-zA-Z0-9._-]{1,100}$")
+
+
+def parse_github_issue_or_repo_url(raw_url: str | None) -> dict[str, str | int]:
+    """Strictly parse a GitHub repository or issue URL on github.com.
+
+    Accepted formats:
+    - https://github.com/<owner>/<repo>
+    - https://github.com/<owner>/<repo>/issues/<number>
+
+    Raises:
+        ValueError: With a clear user-facing explanation for empty, malformed,
+            non-GitHub, pull-request, or unsupported path URLs.
+    """
+    if not raw_url or not isinstance(raw_url, str) or not raw_url.strip():
+        raise ValueError("Please enter a GitHub issue or repository URL.")
+
+    clean = raw_url.strip()
+    if not re.match(r"^https?://", clean, re.IGNORECASE):
+        raise ValueError(
+            "Invalid URL format. Include https:// (e.g. https://github.com/owner/repo or https://github.com/owner/repo/issues/123)."
+        )
+
+    try:
+        parsed = urlparse(clean)
+    except Exception as exc:
+        raise ValueError("Invalid URL format. Please enter a valid GitHub URL.") from exc
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError("Only http:// or https:// GitHub URLs are supported.")
+
+    if parsed.username or parsed.password:
+        raise ValueError("URL must not include credentials.")
+
+    hostname = (parsed.hostname or "").lower()
+    if hostname not in ("github.com", "www.github.com"):
+        raise ValueError(
+            "Only github.com repository or issue URLs are supported (non-GitHub hosts are rejected)."
+        )
+
+    segments = [seg.strip() for seg in parsed.path.split("/") if seg.strip()]
+    if len(segments) < 2:
+        raise ValueError(
+            "URL must point to a GitHub repository (github.com/owner/repo) or issue (github.com/owner/repo/issues/123)."
+        )
+
+    owner, repo = segments[0], segments[1]
+    if owner.lower() in RESERVED_GITHUB_PATHS:
+        raise ValueError(
+            f"The path '/{owner}' is a reserved GitHub page, not a repository owner."
+        )
+    if not is_valid_github_username(owner):
+        raise ValueError(f"Invalid GitHub repository owner '{owner}'.")
+
+    if repo in (".", "..") or not GITHUB_REPO_NAME_REGEX.fullmatch(repo):
+        raise ValueError(f"Invalid GitHub repository name '{repo}'.")
+
+    repo_slug = f"{owner}/{repo}"
+    canonical_repo_url = f"https://github.com/{repo_slug}"
+
+    if len(segments) == 2:
+        return {
+            "kind": "repository",
+            "owner": owner,
+            "repo": repo,
+            "repository": repo_slug,
+            "canonical_url": canonical_repo_url,
+        }
+
+    if len(segments) == 4 and segments[2].lower() == "issues":
+        issue_num_str = segments[3]
+        if not re.fullmatch(r"[1-9]\d*", issue_num_str):
+            raise ValueError(
+                "Invalid GitHub issue number in URL. Expected a positive integer (e.g. /issues/123)."
+            )
+        issue_number = int(issue_num_str)
+        return {
+            "kind": "issue",
+            "owner": owner,
+            "repo": repo,
+            "repository": repo_slug,
+            "issue_number": issue_number,
+            "canonical_url": f"{canonical_repo_url}/issues/{issue_number}",
+        }
+
+    if len(segments) >= 3 and segments[2].lower() in ("pull", "pulls"):
+        raise ValueError(
+            "Pull request URLs are not supported. Please paste a GitHub repository or issue URL."
+        )
+
+    raise ValueError(
+        "Unsupported GitHub URL path. Only repository (github.com/owner/repo) and issue (github.com/owner/repo/issues/123) URLs are supported."
+    )
