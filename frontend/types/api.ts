@@ -64,6 +64,17 @@ export interface ProgramsResponse {
   programs: ContributorProgram[];
 }
 
+export type IssueClarityLabel = "Clear" | "OK" | "Vague";
+
+export interface IssueClaritySummary {
+  label: IssueClarityLabel;
+  score: number;
+  max_score: number;
+  signals: string[];
+  ranking_bonus: number;
+  summary: string;
+}
+
 export interface IssueRecommendation {
   id: number;
   title: string;
@@ -85,6 +96,7 @@ export interface IssueRecommendation {
   explanation?: string;
   is_ai_generated?: boolean;
   difficulty?: string;
+  clarity?: IssueClaritySummary;
   is_mock?: boolean;
   is_learning_mode?: boolean;
   learning_skill?: string;

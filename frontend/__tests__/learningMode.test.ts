@@ -230,5 +230,33 @@ describe("Learning Mode Scoring and Ranking Module", () => {
       expect(ranked[0].is_learning_mode).toBe(true);
       expect(ranked[0].match_score).toBeGreaterThanOrEqual(95);
     });
+
+    it("breaks ties among equal beginner issues in favor of clearer issue descriptions with capped bonus (#520)", () => {
+      const clearBeginner = {
+        ...sampleIssues[2],
+        id: 101,
+        match_score: 70,
+        body: [
+          "### Steps to reproduce",
+          "Inspect `src/lib.rs` and reproduce the parser panic.",
+          "### Expected behaviour",
+          "Handle empty token cleanly per docs/README.md.",
+          "- [ ] Add regression test",
+        ].join("\n"),
+      };
+      const vagueBeginner = {
+        ...sampleIssues[2],
+        id: 102,
+        match_score: 70,
+        body: "Fix panic",
+      };
+
+      const clearResult = calculateLearningScore(clearBeginner, ["Rust"]);
+      const vagueResult = calculateLearningScore(vagueBeginner, ["Rust"]);
+
+      expect(clearResult.score).toBeGreaterThan(vagueResult.score);
+      expect(clearResult.score).toBeLessThanOrEqual(99);
+      expect(vagueResult.score).toBeGreaterThanOrEqual(95);
+    });
   });
 });
