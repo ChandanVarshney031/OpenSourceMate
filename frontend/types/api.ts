@@ -109,6 +109,20 @@ export interface MatchedIssuesResponse {
   limit?: number;
 }
 
+export interface SimilarIssueRecommendation extends IssueRecommendation {
+  similarity_score: number;
+  shared_traits: string[];
+  shared_traits_summary: string;
+}
+
+export interface SimilarIssuesResponse {
+  source_issue_id: number | string;
+  similar_issues: SimilarIssueRecommendation[];
+  total: number;
+  limit: number;
+  cached?: boolean;
+}
+
 export interface RecommendedRepositoryIssueSummary {
   id: number;
   title: string;

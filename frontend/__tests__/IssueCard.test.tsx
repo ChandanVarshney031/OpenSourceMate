@@ -1,7 +1,7 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import IssueCard from "../components/IssueCard";
-import type { IssueRecommendation } from "../types/api";
+import type { IssueRecommendation, SimilarIssuesResponse } from "../types/api";
 import { setCachedResponsiveness, determineResponsiveness } from "../utils/repoResponsiveness";
 import { setCachedFriendlinessScore, calculateFriendlinessScore } from "../utils/repoFriendliness";
 
@@ -174,5 +174,66 @@ describe("IssueCard Component", () => {
     viewDetailsBtn.click();
     expect(handleSelect).toHaveBeenCalledTimes(1);
     expect(handleSelect).toHaveBeenCalledWith(sampleIssue);
+  });
+
+  it("fetches and renders similar open issues with shared traits when More like this is clicked (#519)", async () => {
+    const similarResponse: SimilarIssuesResponse = {
+      source_issue_id: 42,
+      limit: 5,
+      total: 1,
+      cached: true,
+      similar_issues: [
+        {
+          id: 99,
+          title: "Improve documentation for retry backoff",
+          repository: "octocat/api-client",
+          url: "https://github.com/octocat/api-client/issues/99",
+          state: "open",
+          labels: ["docs", "good first issue"],
+          comments: 1,
+          created_at: "2026-10-02T10:00:00Z",
+          updated_at: "2026-10-04T10:00:00Z",
+          language: "TypeScript",
+          similarity_score: 75,
+          shared_traits: ["same language (TypeScript)", "label: docs"],
+          shared_traits_summary: "same language (TypeScript) and label: docs",
+        },
+      ],
+    };
+
+    const handleFindSimilar = jest.fn().mockResolvedValue(similarResponse);
+    render(<IssueCard issue={sampleIssue} onFindSimilar={handleFindSimilar} theme="dark" />);
+
+    const moreBtn = screen.getByTestId("more-like-this-button");
+    expect(moreBtn).toHaveTextContent("More like this");
+    fireEvent.click(moreBtn);
+
+    await waitFor(() => {
+      expect(handleFindSimilar).toHaveBeenCalledWith(sampleIssue);
+    });
+
+    const panel = await screen.findByTestId("similar-issues-panel");
+    expect(panel).toBeInTheDocument();
+    expect(screen.getByText("Improve documentation for retry backoff")).toBeInTheDocument();
+    expect(screen.getByTestId("similar-issue-traits")).toHaveTextContent(
+      "Shared traits: same language (TypeScript) and label: docs"
+    );
+
+    // Toggling closed and open reuses component-cached response without extra requests
+    fireEvent.click(moreBtn);
+    expect(screen.queryByTestId("similar-issues-panel")).not.toBeInTheDocument();
+    fireEvent.click(moreBtn);
+    expect(screen.getByTestId("similar-issues-panel")).toBeInTheDocument();
+    expect(handleFindSimilar).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a friendly error message if More like this request fails (#519)", async () => {
+    const failingSimilar = jest.fn().mockRejectedValue(new Error("Network failure"));
+    render(<IssueCard issue={sampleIssue} onFindSimilar={failingSimilar} theme="light" />);
+
+    fireEvent.click(screen.getByTestId("more-like-this-button"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Unable to load similar issues right now/i);
   });
 });

@@ -233,6 +233,14 @@ export function createGeneratedApiClient(
         signal: options.signal,
       });
     },
+    postApiV1IssuesSimilar(options: { query?: { limit?: number; refresh?: boolean }; body: Record<string, unknown>; signal?: AbortSignal }): Promise<Record<string, unknown>> {
+      return execute<Record<string, unknown>>(`${normalizeV1Path("/api/v1/issues/similar", v1Prefix)}${buildQueryString(options.query)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(options.body),
+        signal: options.signal,
+      });
+    },
     postApiV1MatchingExplain(options: { body: Record<string, unknown>; signal?: AbortSignal }): Promise<Record<string, unknown>> {
       return execute<Record<string, unknown>>(`${normalizeV1Path("/api/v1/matching/explain", v1Prefix)}`, {
         method: "POST",

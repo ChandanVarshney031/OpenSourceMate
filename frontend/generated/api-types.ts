@@ -462,6 +462,16 @@ export interface ApiPaths {
       response: IssueSearchResponseSerializer;
     };
   };
+  "/api/v1/issues/similar": {
+    post: {
+      query: {
+        limit?: number;
+        refresh?: boolean;
+      };
+      body: Record<string, unknown>;
+      response: Record<string, unknown>;
+    };
+  };
   "/api/v1/matching/explain": {
     post: {
       body: Record<string, unknown>;

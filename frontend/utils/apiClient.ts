@@ -9,6 +9,7 @@ import {
   type UserSkillsResponse,
   type MatchedIssuesResponse,
   type MatchedRepositoriesResponse,
+  type SimilarIssuesResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
@@ -518,6 +519,50 @@ export async function fetchRecommendedRepositories(
     `/api/matching/users/${clean}/repositories${queryString}`,
     options
   );
+}
+
+/**
+ * Fetches capped similar open issues from the backend content-similarity endpoint (Issue #519).
+ */
+export async function fetchSimilarIssues(
+  sourceIssue: {
+    id: number;
+    title: string;
+    repository?: string;
+    url?: string;
+    state?: string;
+    language?: string;
+    labels?: string[];
+    topics?: string[];
+  },
+  options?: RequestOptions & { limit?: number; refresh?: boolean }
+): Promise<SimilarIssuesResponse> {
+  const query = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    query.append("limit", String(options.limit));
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const qs = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<SimilarIssuesResponse>(`/api/issues/similar${qs}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: sourceIssue.id,
+      title: sourceIssue.title,
+      repository: sourceIssue.repository,
+      url: sourceIssue.url,
+      state: sourceIssue.state || "open",
+      language: sourceIssue.language,
+      labels: sourceIssue.labels || [],
+      topics: sourceIssue.topics || [],
+    }),
+    signal: options?.signal,
+    timeoutMs: options?.timeoutMs,
+    retries: options?.retries,
+    retryDelayMs: options?.retryDelayMs,
+  });
 }
 
 /**

@@ -2067,6 +2067,64 @@
         "summary": "Search good first issues on GitHub"
       }
     },
+    "/api/v1/issues/similar": {
+      "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Find similar open GitHub issues by content similarity (Issue #519)"
+      }
+    },
     "/api/v1/matching/explain": {
       "post": {
         "requestBody": {
