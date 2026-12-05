@@ -100,6 +100,7 @@ const sidebars: SidebarsConfig = {
       label: "Backend",
       items: [
         "backend-env-settings",
+        "caching",
         "backend-github-session-resilience",
         "backend-mypy-type-checking",
         "github-repository-pagination",
