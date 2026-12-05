@@ -29,6 +29,7 @@ import SkillsToLearn from "../components/SkillsToLearn";
 import TechIcon from "../components/TechIcon";
 import SkillsEditor from "../components/SkillsEditor";
 import IssueCard from "../components/IssueCard";
+import WhyNotRecommendedChecker from "../components/WhyNotRecommendedChecker";
 import RecommendedRepositoriesList from "../components/RecommendedRepositoriesList";
 import { rankRepositoriesFromIssues } from "../utils/repoRecommendations";
 import ExternalContributions, { type ExternalPrHistory } from "../components/ExternalContributions";
@@ -1895,6 +1896,19 @@ export default function Home() {
                         </div>
                       )}
                     </div>
+                  )}
+
+                  {/* Why Isn't This Recommended? Checker (Issue #518) */}
+                  {profile && (
+                    <WhyNotRecommendedChecker
+                      username={profile.username}
+                      skills={activeSkills}
+                      languageFilter={languageFilter}
+                      labelFilter={labelFilter}
+                      selectedProgram={selectedProgram}
+                      minScore={minScoreFilter}
+                      theme={theme}
+                    />
                   )}
 
                   {/* Filter Toolbar (Issue #47) */}

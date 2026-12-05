@@ -109,6 +109,53 @@ export interface MatchedIssuesResponse {
   limit?: number;
 }
 
+export interface WhyNotExclusion {
+  filter: "language" | "age" | "assigned" | "closed" | "archived" | "preferences" | string;
+  message: string;
+}
+
+export interface WhyNotScoreComponents {
+  language_points: number;
+  keyword_points: number;
+  good_first_issue_points: number;
+  help_wanted_points: number;
+  recency_points: number;
+  comments_points: number;
+}
+
+export interface WhyNotScoreBreakdown {
+  total_score: number;
+  raw_score: number;
+  matched_skills: string[];
+  reasons: string[];
+  components: WhyNotScoreComponents;
+}
+
+export interface WhyNotRecommendedRequest {
+  url: string;
+  username?: string;
+  skills?: string[];
+  language_filter?: string;
+  label_filter?: string;
+  program?: string;
+  min_score?: number;
+  limit?: number;
+}
+
+export interface WhyNotRecommendedResponse {
+  status: "excluded" | "ranked" | "not_found";
+  target_type: "issue" | "repository";
+  url: string;
+  repository: string;
+  issue_title?: string | null;
+  summary: string;
+  exclusions: WhyNotExclusion[];
+  score_breakdown: WhyNotScoreBreakdown | null;
+  rank_position: number | null;
+  total_compared: number;
+  cached?: boolean;
+}
+
 export interface RecommendedRepositoryIssueSummary {
   id: number;
   title: string;

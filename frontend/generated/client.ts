@@ -265,6 +265,14 @@ export function createGeneratedApiClient(
         signal: options.signal,
       });
     },
+    postApiV1MatchingWhyNot(options: { body: Record<string, unknown>; signal?: AbortSignal }): Promise<Record<string, unknown>> {
+      return execute<Record<string, unknown>>(`${normalizeV1Path("/api/v1/matching/why-not", v1Prefix)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(options.body),
+        signal: options.signal,
+      });
+    },
     getApiV1Metrics(options: { signal?: AbortSignal } = {}): Promise<Record<string, unknown>> {
       return execute<Record<string, unknown>>(`${normalizeV1Path("/api/v1/metrics", v1Prefix)}`, {
         method: "GET",

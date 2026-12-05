@@ -2371,6 +2371,42 @@
         "summary": "Get recommended repositories ranked by skill overlap (Issue #399)"
       }
     },
+    "/api/v1/matching/why-not": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Explain why a GitHub issue or repository is excluded or where it ranks (Issue #518)"
+      }
+    },
     "/api/v1/metrics": {
       "get": {
         "responses": {
