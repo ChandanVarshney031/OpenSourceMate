@@ -1,4 +1,5 @@
 from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -28,9 +29,9 @@ class ErrorResponseSerializer(BaseModel):
     """Unified error envelope returned for all API error responses."""
 
     error: ErrorDetailSerializer
-    detail: str = Field(
+    detail: str | list[dict[str, Any]] = Field(
         ...,
-        description="Top-level error message for backward compatibility",
+        description="Legacy error message or list of request validation errors",
     )
     reset_at: str | None = Field(
         default=None,
@@ -42,7 +43,7 @@ class ErrorResponseSerializer(BaseModel):
 # Health Check Serializers
 # ---------------------------------------------------------
 class HealthResponseSerializer(BaseModel):
-    """Health check response serializer for GET /api/health and /api/health/."""
+    """Health check response serializer for GET /health, /api/health and /api/health/."""
 
     status: str = Field(
         default="healthy",
@@ -58,6 +59,40 @@ class HealthResponseSerializer(BaseModel):
         default="0.1.0",
         description="API semantic version",
         json_schema_extra={"example": "0.1.0"},
+    )
+    uptime: float = Field(
+        default=0.0,
+        description="Process uptime in seconds since startup",
+        json_schema_extra={"example": 15.42},
+    )
+
+
+class ReadinessResponseSerializer(BaseModel):
+    """Readiness probe response serializer checking upstream dependencies (Issue #425)."""
+
+    status: str = Field(
+        ...,
+        description="Current service readiness status: ready or not_ready",
+        json_schema_extra={"example": "ready"},
+    )
+    service: str = Field(
+        default="OpenSourceMate API",
+        description="Service identifier",
+        json_schema_extra={"example": "OpenSourceMate API"},
+    )
+    version: str = Field(
+        default="0.1.0",
+        description="API version",
+        json_schema_extra={"example": "0.1.0"},
+    )
+    github_reachable: bool = Field(
+        ...,
+        description="Whether upstream GitHub API is reachable within short timeout",
+        json_schema_extra={"example": True},
+    )
+    details: Any = Field(
+        default=None,
+        description="Optional diagnostic or error details",
     )
 
 
@@ -168,6 +203,22 @@ class TopRepositoriesResponseSerializer(BaseModel):
 
 
 # ---------------------------------------------------------
+class SkillEvidenceRepository(BaseModel):
+    """Repository contributing evidence toward a detected skill (Issue #480)."""
+
+    name: str = Field(..., description="Repository full name or name")
+    url: str | None = Field(default=None, description="GitHub repository HTML URL")
+    bytes: int | None = Field(
+        default=None, description="Bytes of code in this language/skill if known"
+    )
+    share: float | None = Field(
+        default=None, description="Approximate percentage share of bytes or repository count"
+    )
+    last_updated: str | None = Field(
+        default=None, description="ISO timestamp of when this repository was last updated"
+    )
+
+
 # Skill Analysis Serializers
 # ---------------------------------------------------------
 class SkillItemSerializer(BaseModel):
@@ -203,6 +254,10 @@ class SkillItemSerializer(BaseModel):
     proficiency_reason: str | None = Field(
         default=None,
         description="Explanation of how the proficiency estimate was computed (Issue #131)",
+    )
+    evidence: list[SkillEvidenceRepository] = Field(
+        default_factory=list,
+        description="Top contributing repositories explaining why this skill was detected (Issue #480)",
     )
 
 
@@ -279,6 +334,9 @@ class MatchedIssueRecommendationSerializer(BaseModel):
     score_method: str = Field(
         default="keyword-tfidf", description="Scoring methodology"
     )
+    clarity: dict[str, Any] | None = Field(
+        default=None, description="Deterministic issue body clarity signals (Issue #520)"
+    )
     ai_explanation: str | None = Field(
         default=None, description="Optional AI explanation"
     )
@@ -293,6 +351,16 @@ class MatchedIssuesResponseSerializer(BaseModel):
     )
     recommendations: list[MatchedIssueRecommendationSerializer] = Field(
         default_factory=list, description="Ranked list of recommended issues"
+    )
+    total: int = Field(
+        default=0, description="Total count of matching recommendations before pagination (Issue #481)"
+    )
+    next_cursor: int | None = Field(
+        default=None,
+        description="Offset cursor to request the next page of recommendations, or null if no more items (Issue #481)",
+    )
+    limit: int = Field(
+        default=20, description="Pagination page limit applied (Issue #481)"
     )
 
 
@@ -332,3 +400,54 @@ class IssueAnalysisResponseSerializer(BaseModel):
     explanation: str | None = Field(
         default=None, description="Comprehensive AI explanation"
     )
+
+
+# ---------------------------------------------------------
+# Repository Details Drawer Serializers (Issue #444)
+# ---------------------------------------------------------
+class RepositoryLanguageBreakdownSerializer(BaseModel):
+    """Language share entry for a repository."""
+
+    name: str = Field(..., description="Programming language name")
+    percentage: float = Field(..., ge=0.0, le=100.0, description="Percentage share of repository bytes")
+
+
+class RepositoryDetailsSerializer(BaseModel):
+    """Detailed cached metadata for a single GitHub repository."""
+
+    repository: str = Field(..., description="Full repository slug (owner/repo)")
+    owner: str = Field(..., description="Repository owner login")
+    name: str = Field(..., description="Repository name")
+    description: str | None = Field(default=None, description="Repository description")
+    url: str = Field(..., description="HTML URL to the repository on GitHub")
+    stars: int = Field(default=0, ge=0, description="Stargazers count")
+    forks: int = Field(default=0, ge=0, description="Forks count")
+    open_issues_count: int = Field(default=0, ge=0, description="Open issues count")
+    languages: list[str] = Field(default_factory=list, description="Main programming languages sorted by usage")
+    language_breakdown: list[RepositoryLanguageBreakdownSerializer] = Field(
+        default_factory=list, description="Language percentages breakdown"
+    )
+    last_commit_date: str | None = Field(default=None, description="ISO timestamp of the latest commit")
+    contributing_url: str | None = Field(
+        default=None, description="URL to the repository CONTRIBUTING guide when present"
+    )
+    default_branch: str | None = Field(default=None, description="Default branch name")
+    license: str | None = Field(default=None, description="SPDX or human-readable license name")
+    topics: list[str] = Field(default_factory=list, description="Repository topics")
+    cached: bool = Field(default=False, description="Whether the response was served from cache")
+
+# Optional GitHub OAuth Session Serializers (Issue #437)
+# ---------------------------------------------------------
+class AuthSessionSerializer(BaseModel):
+    """Public session status response (never exposes OAuth access tokens)."""
+
+    authenticated: bool = Field(..., description="Whether the user has an active OAuth session")
+    username: str | None = Field(default=None, description="Signed-in GitHub login, if authenticated")
+    avatar_url: str | None = Field(default=None, description="Signed-in user avatar URL, if authenticated")
+
+
+class AuthLogoutSerializer(BaseModel):
+    """Sign-out confirmation response."""
+
+    authenticated: bool = Field(default=False, description="Always false after sign-out")
+    signed_out: bool = Field(default=True, description="Whether the session was terminated")

@@ -1,0 +1,2 @@
+# Optional load-testing dependencies (not required for default CI or app runtime)
+locust>=2.32,<3
