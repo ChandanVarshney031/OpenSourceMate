@@ -334,6 +334,9 @@ class MatchedIssueRecommendationSerializer(BaseModel):
     score_method: str = Field(
         default="keyword-tfidf", description="Scoring methodology"
     )
+    clarity: dict[str, Any] | None = Field(
+        default=None, description="Deterministic issue body clarity signals (Issue #520)"
+    )
     ai_explanation: str | None = Field(
         default=None, description="Optional AI explanation"
     )

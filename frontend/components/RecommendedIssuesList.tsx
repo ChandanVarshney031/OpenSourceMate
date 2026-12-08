@@ -5,10 +5,21 @@ import type { IssueRecommendation } from "../types/api";
 import IssueCard from "./IssueCard";
 import IssueDetailDrawer from "./IssueDetailDrawer";
 import RepositoryDetailsDrawer from "./RepositoryDetailsDrawer";
-import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
 import { rankIssuesForLearningMode, COMMON_TARGET_SKILLS } from "../utils/learningMode";
 import { issueMatchesProgram } from "../utils/programs";
+import {
+  computeIssueFacets,
+  extractAvailableCustomLabels,
+  extractAvailableLanguages,
+  getIssueStars,
+  matchesActivity,
+  matchesDifficultyFilter,
+  matchesLabelFilter,
+  matchesLanguageFilter,
+  matchesSearchQuery,
+  matchesStarRange,
+} from "../utils/issueFacets";
 import ProgramSelector from "./ProgramSelector";
 import ExportMenu from "./ExportMenu";
 import PrintReportButton from "./PrintReportButton";
@@ -29,46 +40,7 @@ export interface RecommendedIssuesListProps {
   onProgramChange?: (programId: string) => void;
 }
 
-export function getIssueStars(issue: IssueRecommendation): number {
-  return issue.stars ?? issue.repository_stars ?? 0;
-}
-
-export function matchesStarRange(issue: IssueRecommendation, range: string): boolean {
-  if (range === "all") return true;
-  const stars = getIssueStars(issue);
-  switch (range) {
-    case "under-1k":
-      return stars < 1000;
-    case "1k-10k":
-      return stars >= 1000 && stars <= 10000;
-    case "10k-50k":
-      return stars > 10000 && stars <= 50000;
-    case "50k-plus":
-      return stars > 50000;
-    default:
-      return true;
-  }
-}
-
-export function matchesActivity(issue: IssueRecommendation, range: string): boolean {
-  if (range === "all") return true;
-  const dateStr = issue.updated_at || issue.created_at;
-  if (!dateStr) return true;
-  const issueDate = new Date(dateStr).getTime();
-  if (isNaN(issueDate)) return true;
-  const now = Date.now();
-  const diffDays = (now - issueDate) / (1000 * 60 * 60 * 24);
-  switch (range) {
-    case "7d":
-      return diffDays <= 7;
-    case "30d":
-      return diffDays <= 30;
-    case "90d":
-      return diffDays <= 90;
-    default:
-      return true;
-  }
-}
+export { getIssueStars, matchesStarRange, matchesActivity };
 
 export default function RecommendedIssuesList({
   issues,
@@ -136,27 +108,10 @@ export default function RecommendedIssuesList({
   const hiddenCount = issues.filter((issue) => hiddenIds.includes(hiddenIssueId(issue))).length;
 
   // Extract available languages dynamically
-  const availableLanguages = useMemo(() => {
-    const langs = new Set<string>();
-    issues.forEach((i) => {
-      if (i.language) langs.add(i.language);
-    });
-    return Array.from(langs).sort();
-  }, [issues]);
+  const availableLanguages = useMemo(() => extractAvailableLanguages(issues), [issues]);
 
   // Extract available custom labels dynamically
-  const availableLabels = useMemo(() => {
-    const labels = new Set<string>();
-    issues.forEach((i) => {
-      i.labels?.forEach((lbl) => {
-        const lower = lbl.toLowerCase();
-        if (!lower.includes("good first") && !lower.includes("help wanted")) {
-          labels.add(lbl);
-        }
-      });
-    });
-    return Array.from(labels).sort();
-  }, [issues]);
+  const availableLabels = useMemo(() => extractAvailableCustomLabels(issues), [issues]);
 
   // Dynamic set of selectable target skills for learning mode
   const selectableSkills = useMemo(() => {
@@ -176,55 +131,12 @@ export default function RecommendedIssuesList({
   const filteredIssues = useMemo(() => {
     const filtered = rankedIssues.filter((issue) => {
       if (!showHidden && hiddenIds.includes(hiddenIssueId(issue))) return false;
-      // Language filter
-      if (
-        languageFilter !== "all" &&
-        issue.language?.toLowerCase() !== languageFilter.toLowerCase()
-      ) {
-        return false;
-      }
-
-      // Label filter
-      if (labelFilter === "good-first-issue") {
-        const hasGFI = issue.labels?.some(
-          (l) =>
-            l.toLowerCase().includes("good first") || l.toLowerCase().includes("good-first-issue")
-        );
-        if (!hasGFI) return false;
-      } else if (labelFilter === "help-wanted") {
-        const hasHW = issue.labels?.some(
-          (l) => l.toLowerCase().includes("help wanted") || l.toLowerCase().includes("help-wanted")
-        );
-        if (!hasHW) return false;
-      } else if (labelFilter !== "all") {
-        const hasLabel = issue.labels?.some((l) => l.toLowerCase() === labelFilter.toLowerCase());
-        if (!hasLabel) return false;
-      }
-
-      // Star range filter
-      if (!matchesStarRange(issue, starRangeFilter)) {
-        return false;
-      }
-
-      // Last activity filter
-      if (!matchesActivity(issue, activityFilter)) {
-        return false;
-      }
-
-      // Difficulty filter
-      if (difficultyFilter !== "all") {
-        const diff: IssueDifficulty = issue.difficulty || inferIssueDifficulty(issue.labels);
-        if (diff.toLowerCase() !== difficultyFilter.toLowerCase()) {
-          return false;
-        }
-      }
-
-      // Program filter
-      if (activeProgram) {
-        if (!issueMatchesProgram(issue, activeProgram)) {
-          return false;
-        }
-      }
+      if (!matchesLanguageFilter(issue, languageFilter)) return false;
+      if (!matchesLabelFilter(issue, labelFilter)) return false;
+      if (!matchesStarRange(issue, starRangeFilter)) return false;
+      if (!matchesActivity(issue, activityFilter)) return false;
+      if (!matchesDifficultyFilter(issue, difficultyFilter)) return false;
+      if (activeProgram && !issueMatchesProgram(issue, activeProgram)) return false;
 
       // Score filter
       const score = Math.round(issue.match_score ?? issue.score ?? 0);
@@ -232,14 +144,7 @@ export default function RecommendedIssuesList({
         return false;
       }
 
-      // Search text query (matches title, repository, or labels)
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchesTitle = issue.title?.toLowerCase().includes(q);
-        const matchesRepo = issue.repository?.toLowerCase().includes(q);
-        const matchesLabel = issue.labels?.some((l) => l.toLowerCase().includes(q));
-        if (!matchesTitle && !matchesRepo && !matchesLabel) return false;
-      }
+      if (!matchesSearchQuery(issue, searchQuery)) return false;
 
       return true;
     });
@@ -275,6 +180,45 @@ export default function RecommendedIssuesList({
     searchQuery,
     sortBy,
   ]);
+
+  const filterFacets = useMemo(
+    () =>
+      computeIssueFacets(
+        rankedIssues,
+        {
+          languageFilter,
+          labelFilter,
+          starRangeFilter,
+          activityFilter,
+          difficultyFilter,
+          programFilter: activeProgram,
+          minScoreFilter,
+          searchQuery,
+          showHidden,
+          hiddenIds,
+          getIssueId: hiddenIssueId,
+        },
+        {
+          languages: availableLanguages,
+          customLabels: availableLabels,
+        }
+      ),
+    [
+      rankedIssues,
+      languageFilter,
+      labelFilter,
+      starRangeFilter,
+      activityFilter,
+      difficultyFilter,
+      activeProgram,
+      minScoreFilter,
+      searchQuery,
+      showHidden,
+      hiddenIds,
+      availableLanguages,
+      availableLabels,
+    ]
+  );
 
   const hasActiveFilters =
     activeProgram !== "" ||
@@ -601,10 +545,10 @@ export default function RecommendedIssuesList({
                     : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
                 }`}
               >
-                <option value="all">All Languages</option>
-                {availableLanguages.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
+                <option value="all">All Languages ({filterFacets.languageAllCount})</option>
+                {filterFacets.languageOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                    {opt.label} ({opt.count})
                   </option>
                 ))}
               </select>
@@ -637,12 +581,10 @@ export default function RecommendedIssuesList({
                     : "border-gray-300 bg-white text-gray-900 focus:border-purple-600"
                 }`}
               >
-                <option value="all">All Labels</option>
-                <option value="good-first-issue">Good First Issue</option>
-                <option value="help-wanted">Help Wanted</option>
-                {availableLabels.map((lbl) => (
-                  <option key={lbl} value={lbl}>
-                    {lbl}
+                <option value="all">All Labels ({filterFacets.labelAllCount})</option>
+                {filterFacets.labelOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                    {opt.label} ({opt.count})
                   </option>
                 ))}
               </select>
@@ -775,6 +717,16 @@ export default function RecommendedIssuesList({
               />
             </div>
           </div>
+
+          <p
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            data-testid="filter-facet-announcement"
+            className="sr-only"
+          >
+            {filterFacets.announcement}
+          </p>
 
           {hasActiveFilters && (
             <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3 text-xs">

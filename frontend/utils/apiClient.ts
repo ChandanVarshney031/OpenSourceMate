@@ -9,6 +9,8 @@ import {
   type UserSkillsResponse,
   type MatchedIssuesResponse,
   type MatchedRepositoriesResponse,
+  type WhyNotRecommendedRequest,
+  type WhyNotRecommendedResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
@@ -518,6 +520,24 @@ export async function fetchRecommendedRepositories(
     `/api/matching/users/${clean}/repositories${queryString}`,
     options
   );
+}
+
+/**
+ * Diagnoses why a specific GitHub issue or repository URL was excluded or where it ranks (Issue #518).
+ */
+export async function checkWhyNotRecommended(
+  payload: WhyNotRecommendedRequest,
+  options?: RequestOptions
+): Promise<WhyNotRecommendedResponse> {
+  return typedRequest<WhyNotRecommendedResponse>("/api/matching/why-not", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: options?.signal,
+    timeoutMs: options?.timeoutMs,
+    retries: options?.retries,
+    retryDelayMs: options?.retryDelayMs,
+  });
 }
 
 /**

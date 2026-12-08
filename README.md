@@ -604,7 +604,11 @@ To configure your local environment:
 | `CORS_ALLOW_METHODS` | `backend/.env` | Dev: No, Prod: No | Comma-separated list or JSON array of permitted HTTP methods. Default: `["*"]`. |
 | `CORS_ALLOW_HEADERS` | `backend/.env` | Dev: No, Prod: No | Comma-separated list or JSON array of permitted HTTP headers. Default: `["*"]`. |
 | `GITHUB_TOKEN` | `backend/.env` | Dev: No, Prod: No | GitHub Personal Access Token (classic or fine-grained). Raises GitHub REST API rate limits from 60 to 5,000 requests/hour. Safe default: empty (unauthenticated requests). To obtain one, navigate to GitHub **Settings > Developer Settings > Personal access tokens** and generate a token (public read-only access is sufficient). |
-| `GITHUB_CACHE_TTL` | `backend/.env` | Dev: No, Prod: No | In-memory cache duration (in seconds) for GitHub profile and repository API responses. Safe default: `300` (5 minutes). Set to `0` to disable in-memory caching during development. |
+| `GITHUB_CACHE_TTL` | `backend/.env` | Dev: No, Prod: No | TTL cache duration (in seconds) for GitHub profile and repository API responses. Safe default: `300` (5 minutes). Set to `0` to disable caching during development. |
+| `CACHE_BACKEND` | `backend/.env` | Dev: No, Prod: No | Persistent cache backend (`memory` default, `sqlite`, or `redis`). Falls back automatically to memory on error. See [Caching Guide](docs/caching.md). |
+| `CACHE_VERSION` | `backend/.env` | Dev: No, Prod: No | Cache schema version key (`v1` default); bump to invalidate incompatible cached formats. |
+| `CACHE_SQLITE_PATH` | `backend/.env` | Dev: No, Prod: No | SQLite database path used when `CACHE_BACKEND=sqlite` (default `.cache/opensourcemate_cache.db`). |
+| `CACHE_REDIS_URL` | `backend/.env` | Dev: No, Prod: No | Redis connection URL used when `CACHE_BACKEND=redis` (for example `redis://localhost:6379/0`). |
 | `GITHUB_MAX_REPO_PAGES` | `backend/.env` | Dev: No, Prod: No | Maximum number of pagination calls permitted per user profile fetch. Safe default: `3`. |
 | `GITHUB_REPOS_PER_PAGE` | `backend/.env` | Dev: No, Prod: No | Number of repositories requested per page from the GitHub API (maximum allowed by GitHub is 100). Safe default: `100`. |
 | `GITHUB_MAX_REPOS_CAP` | `backend/.env` | Dev: No, Prod: No | Sensible ceiling for total repositories analyzed per user profile. Safe default: `300`. |
