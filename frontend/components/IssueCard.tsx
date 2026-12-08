@@ -1,11 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { IssueRecommendation } from "../types/api";
 import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
+import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
 import ContributionRequirementsChips from "./ContributionRequirementsChips";
+import IssueClarityBadge from "./IssueClarityBadge";
+import FirstPrChecklistPanel from "./FirstPrChecklistPanel";
+import TimeAgo from "./TimeAgo";
+import { KNOWN_REPO_FRIENDLINESS } from "../utils/repoFriendliness";
 
 export interface IssueCardProps {
   issue: IssueRecommendation;
@@ -13,8 +18,11 @@ export interface IssueCardProps {
   isMock?: boolean;
   username?: string;
   isHidden?: boolean;
+  isSelected?: boolean;
   onHide?: () => void;
   onRestore?: () => void;
+  onSelect?: (issue: IssueRecommendation) => void;
+  onOpenRepoDetails?: (repository: string, triggerElement: HTMLElement) => void;
 }
 
 export default function IssueCard({
@@ -23,10 +31,21 @@ export default function IssueCard({
   isMock = false,
   username = "",
   isHidden = false,
+  isSelected = false,
   onHide,
   onRestore,
+  onSelect,
+  onOpenRepoDetails,
 }: IssueCardProps) {
   const isDark = theme === "dark";
+  const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (isSelected && cardRef.current && typeof cardRef.current.scrollIntoView === "function") {
+      cardRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [isSelected]);
+  const [showLabelHelp, setShowLabelHelp] = useState(false);
 
   const isGoodFirst = issue.labels?.some((l) => l.toLowerCase().includes("good first"));
   const isHelpWanted = issue.labels?.some((l) => l.toLowerCase().includes("help wanted"));
@@ -78,11 +97,19 @@ export default function IssueCard({
 
   return (
     <article
+      ref={cardRef}
+      data-selected={isSelected ? "true" : "false"}
+      aria-selected={isSelected}
+      data-testid="issue-card"
       aria-label={`${issue.title} in ${issue.repository}`}
       className={`rounded-2xl border p-5 transition-all duration-200 hover:border-purple-500/40 ${
-        isDark
-          ? "border-white/10 bg-white/[0.025] hover:bg-white/[0.04]"
-          : "border-gray-200 bg-white shadow-sm hover:shadow-md"
+        isSelected
+          ? isDark
+            ? "border-purple-400 ring-2 ring-purple-500 bg-purple-500/[0.08]"
+            : "border-purple-500 ring-2 ring-purple-500 bg-purple-50/80 shadow-md"
+          : isDark
+            ? "border-white/10 bg-white/[0.025] hover:bg-white/[0.04]"
+            : "border-gray-200 bg-white shadow-sm hover:shadow-md"
       }`}
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -122,6 +149,38 @@ export default function IssueCard({
               </>
             )}
 
+            {/* Created / Age TimeAgo */}
+            {issue.created_at && (
+              <>
+                <span className="text-gray-500" aria-hidden="true">
+                  •
+                </span>
+                <span className={isDark ? "text-gray-400" : "text-gray-600"}>
+                  <TimeAgo
+                    date={issue.created_at}
+                    prefix="opened"
+                    className="underline decoration-dotted decoration-gray-500/50 underline-offset-2"
+                  />
+                </span>
+              </>
+            )}
+
+            {/* Updated TimeAgo if different from created */}
+            {issue.updated_at && issue.updated_at !== issue.created_at && (
+              <>
+                <span className="text-gray-500 hidden sm:inline" aria-hidden="true">
+                  •
+                </span>
+                <span className={`${isDark ? "text-gray-500" : "text-gray-500"} hidden sm:inline text-[11px]`}>
+                  <TimeAgo
+                    date={issue.updated_at}
+                    prefix="updated"
+                    className="underline decoration-dotted decoration-gray-500/40 underline-offset-2"
+                  />
+                </span>
+              </>
+            )}
+
             {/* Difficulty Badge */}
             <span
               data-testid="difficulty-badge"
@@ -131,6 +190,9 @@ export default function IssueCard({
             >
               {difficulty}
             </span>
+
+            {/* Deterministic Body Clarity Badge (Issue #520) */}
+            <IssueClarityBadge issue={issue} theme={theme} />
 
             {/* Learning Mode Badge */}
             {issue.is_learning_mode && (
@@ -175,13 +237,14 @@ export default function IssueCard({
             </a>
           </h4>
 
-          {/* Labels List */}
+          {/* Labels List with Accessible Newcomer Tooltips (Issue #476) */}
           {issue.labels && issue.labels.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Issue labels">
-              {issue.labels.slice(0, 6).map((label, idx) => (
-                <span
-                  key={idx}
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+            <div className="mt-3">
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="Issue labels">
+                {issue.labels.slice(0, 6).map((label, idx) => {
+                  const explanation = getLabelExplanation(label);
+                  const tooltipId = `label-tooltip-${issue.id}-${idx}`;
+                  const badgeClasses = `rounded-md px-2 py-0.5 text-[11px] font-medium ${
                     isGoodFirst && label.toLowerCase().includes("good first")
                       ? "border border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                       : isHelpWanted && label.toLowerCase().includes("help wanted")
@@ -189,11 +252,74 @@ export default function IssueCard({
                         : isDark
                           ? "border border-white/10 bg-white/5 text-gray-300"
                           : "border border-gray-300 bg-white text-gray-700"
+                  }`;
+
+                  if (!explanation) {
+                    return (
+                      <span key={idx} className={badgeClasses}>
+                        {label}
+                      </span>
+                    );
+                  }
+
+                  return (
+                    <span key={idx} className="group relative inline-flex">
+                      <button
+                        type="button"
+                        aria-describedby={tooltipId}
+                        title={explanation}
+                        className={`${badgeClasses} cursor-help focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400`}
+                      >
+                        {label}
+                      </button>
+                      <span
+                        id={tooltipId}
+                        role="tooltip"
+                        className={`pointer-events-none absolute bottom-full left-0 z-40 mb-1.5 hidden w-60 rounded-lg border p-2 text-[11px] leading-snug shadow-lg group-hover:block group-focus-within:block ${
+                          isDark
+                            ? "border-white/15 bg-slate-900 text-gray-200"
+                            : "border-gray-200 bg-white text-gray-800"
+                        }`}
+                      >
+                        {explanation}
+                      </span>
+                    </span>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setShowLabelHelp((prev) => !prev)}
+                  data-testid="label-glossary-help-link"
+                  aria-expanded={showLabelHelp}
+                  className={`ml-1 text-[11px] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded ${
+                    isDark
+                      ? "text-gray-400 hover:text-purple-300"
+                      : "text-gray-500 hover:text-purple-700"
                   }`}
                 >
-                  {label}
-                </span>
-              ))}
+                  What do these labels mean?
+                </button>
+              </div>
+
+              {showLabelHelp && (
+                <div
+                  data-testid="label-glossary-help-section"
+                  className={`mt-2.5 rounded-xl border p-3 text-[11px] ${
+                    isDark
+                      ? "border-white/10 bg-black/25 text-gray-300"
+                      : "border-gray-200 bg-gray-50 text-gray-700"
+                  }`}
+                >
+                  <p className="font-semibold text-purple-400">Common GitHub Labels</p>
+                  <ul className="mt-1.5 space-y-1">
+                    {LABEL_GLOSSARY.slice(0, 6).map((entry) => (
+                      <li key={entry.label}>
+                        <span className="font-semibold">{entry.label}:</span> {entry.explanation}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
@@ -267,6 +393,17 @@ export default function IssueCard({
               </ul>
             </div>
           )}
+
+          {/* How to Contribute / First Pull Request Checklist (Issue #400 / #475) */}
+          <HowToContributePanel
+            issue={issue}
+            theme={theme}
+            hasContributing={
+              (issue as any).hasContributing ??
+              (issue as any).has_contributing ??
+              KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false
+            }
+          />
         </div>
 
         {/* Right Action / Score Column */}
@@ -281,6 +418,40 @@ export default function IssueCard({
             <span className="text-sm font-bold sm:text-base">{score}%</span>
             <span className="block text-[10px] uppercase tracking-wider text-gray-400">Match</span>
           </div>
+
+          {/* View Details Button (Issue #340 Drawer) */}
+          {onSelect && (
+            <button
+              type="button"
+              onClick={() => onSelect(issue)}
+              data-testid="view-details-button"
+              aria-label={`View details for "${issue.title}"`}
+              className={`w-full sm:w-auto rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                isDark
+                  ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20"
+                  : "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              View details
+            </button>
+          )}
+
+          {/* Repository Details Drawer Trigger (Issue #444) */}
+          {onOpenRepoDetails && (
+            <button
+              type="button"
+              onClick={(e) => onOpenRepoDetails(issue.repository, e.currentTarget)}
+              data-testid="repo-details-button"
+              aria-label={`View repository details for ${issue.repository}`}
+              className={`rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                isDark
+                  ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20"
+                  : "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              Repo details
+            </button>
+          )}
 
           {/* Link to GitHub */}
           <a

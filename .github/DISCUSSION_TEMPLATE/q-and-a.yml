@@ -1,0 +1,46 @@
+title: "[Q&A]: "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Ask a Question
+        Welcome to **OpenSourceMate Q&A**! Use this space for help with local setup, environment configuration, troubleshooting errors, or understanding how OpenSourceMate works.
+        - Please check existing documentation (`README.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`) and search existing discussions first.
+        - **Never post API keys, GitHub tokens, or `.env` secrets.**
+
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic / Area
+      description: Which part of OpenSourceMate is your question about?
+      options:
+        - Local Setup & Environment (Node.js / Python / Docker)
+        - Frontend (Next.js / UI / Styling / Tests)
+        - Backend (FastAPI / GitHub API / Matching Engine)
+        - Contributing / Workflow / Program Rules
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your Question
+      description: Explain what you are trying to achieve or understand.
+      placeholder: I am trying to run the backend locally and noticed...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: What Have You Tried So Far?
+      description: Share relevant commands run, sanitized logs, OS, Node/Python versions, or links to docs you checked.
+      placeholder: |
+        OS: Ubuntu 24.04
+        Python: 3.12 / Node: 22
+        Commands run & sanitized output...
+    validations:
+      required: false

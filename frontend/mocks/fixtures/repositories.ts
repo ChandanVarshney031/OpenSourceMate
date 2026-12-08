@@ -86,6 +86,8 @@ export const MOCK_REPOSITORIES: Record<string, RepositoryItem[]> = {
   ],
   gaearon: SHARED_REPOSITORY_FIXTURES.large,
   "newbie-contributor": SHARED_REPOSITORY_FIXTURES.empty,
+  empty: SHARED_REPOSITORY_FIXTURES.empty,
+  "empty-results": SHARED_REPOSITORY_FIXTURES.empty,
   "forks-only-dev": SHARED_REPOSITORY_FIXTURES.forksOnly,
 };
 
