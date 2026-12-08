@@ -69,8 +69,22 @@ class Settings(BaseSettings):
     oauth_redirect_uri: str | None = "http://localhost:8000/api/auth/callback"
     oauth_session_max_age_seconds: int = 86400
 
-    # How long (in seconds) GitHub responses are cached in memory. 0 to disable.
+    # How long (in seconds) GitHub responses are cached. 0 to disable.
     github_cache_ttl: int = 300
+
+    # Persistent Cache Backend Configuration (Issue #525)
+    # Supported values: "memory" (default), "sqlite", "redis".
+    cache_backend: str = "memory"
+    # Schema/format version key included in every stored entry so stale formats are ignored.
+    cache_version: str = "v1"
+    # SQLite database path when cache_backend="sqlite".
+    cache_sqlite_path: str = ".cache/opensourcemate_cache.db"
+    # Redis connection URL when cache_backend="redis" (e.g. redis://localhost:6379/0).
+    cache_redis_url: str | None = None
+    # Maximum entries retained in memory/SQLite and fallback caches.
+    cache_max_entries: int = 1000
+    # TTL in seconds for stored HTTP ETag conditional entries in persistent backends.
+    cache_etag_ttl: int = 86400
 
     # GitHub repository pagination configuration (Issue #129)
     # Maximum number of repository pages to fetch per user analysis.

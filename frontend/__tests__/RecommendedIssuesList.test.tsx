@@ -241,4 +241,45 @@ describe("RecommendedIssuesList Component", () => {
     fireEvent.change(programSelect, { target: { value: "" } });
     expect(screen.getAllByRole("article")).toHaveLength(MOCK_RECOMMENDED_ISSUES.length);
   });
+
+  it("shows facet counts on language and label options, disables zero-count options, and announces updates (#521)", () => {
+    render(<RecommendedIssuesList issues={MOCK_RECOMMENDED_ISSUES} />);
+
+    const langSelect = screen.getByLabelText(
+      /Filter issues by programming language/i
+    ) as HTMLSelectElement;
+    const labelSelect = screen.getByLabelText(/Filter issues by label type/i) as HTMLSelectElement;
+    const announcement = screen.getByTestId("filter-facet-announcement");
+
+    expect(announcement).toHaveAttribute("aria-live", "polite");
+    expect(announcement).toHaveAttribute("role", "status");
+
+    const allLangOption = Array.from(langSelect.options).find((o) => o.value === "all");
+    expect(allLangOption?.textContent).toBe(`All Languages (${MOCK_RECOMMENDED_ISSUES.length})`);
+
+    const pythonCount = MOCK_RECOMMENDED_ISSUES.filter((i) => i.language === "Python").length;
+    const pythonOption = Array.from(langSelect.options).find((o) => o.value === "Python");
+    expect(pythonOption?.textContent).toBe(`Python (${pythonCount})`);
+    expect(pythonOption?.disabled).toBe(false);
+
+    // Narrow via keyword search to a single repository and ensure zero-count options disable
+    const searchInput = screen.getByLabelText(/Filter issues by title, repository, or labels/i);
+    fireEvent.change(searchInput, { target: { value: "ripgrep" } });
+
+    const tsAfterSearch = Array.from(langSelect.options).find((o) => o.value === "TypeScript");
+    const rustAfterSearch = Array.from(langSelect.options).find((o) => o.value === "Rust");
+    expect(tsAfterSearch?.textContent).toBe("TypeScript (0)");
+    expect(tsAfterSearch?.disabled).toBe(true);
+    expect(rustAfterSearch?.textContent).toBe("Rust (1)");
+    expect(rustAfterSearch?.disabled).toBe(false);
+    expect(announcement).toHaveTextContent(/Showing 1 matching issue/i);
+
+    // Clear search, select a language, and verify label counts update dynamically
+    fireEvent.change(searchInput, { target: { value: "" } });
+    fireEvent.change(langSelect, { target: { value: "Rust" } });
+
+    const rustIssues = MOCK_RECOMMENDED_ISSUES.filter((i) => i.language === "Rust");
+    const allLabelsOpt = Array.from(labelSelect.options).find((o) => o.value === "all");
+    expect(allLabelsOpt?.textContent).toBe(`All Labels (${rustIssues.length})`);
+  });
 });

@@ -524,6 +524,12 @@ export interface ApiPaths {
       response: Record<string, unknown>;
     };
   };
+  "/api/v1/matching/why-not": {
+    post: {
+      body: Record<string, unknown>;
+      response: Record<string, unknown>;
+    };
+  };
   "/api/v1/metrics": {
     get: {
       response: Record<string, unknown>;

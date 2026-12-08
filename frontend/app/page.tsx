@@ -8,6 +8,7 @@ import PrintReportButton from "../components/PrintReportButton";
 import GitHubLink from "../components/GitHubLink";
 import UserAuthButton from "../components/UserAuthButton";
 import ProfileCard from "../components/ProfileCard";
+import ExampleProfilesRow from "../components/ExampleProfilesRow";
 import RecentSearches from "../components/RecentSearches";
 import RefreshAnalysisButton from "../components/RefreshAnalysisButton";
 import ServiceUnavailableBanner from "../components/ServiceUnavailableBanner";
@@ -29,6 +30,7 @@ import SkillsToLearn from "../components/SkillsToLearn";
 import TechIcon from "../components/TechIcon";
 import SkillsEditor from "../components/SkillsEditor";
 import IssueCard from "../components/IssueCard";
+import WhyNotRecommendedChecker from "../components/WhyNotRecommendedChecker";
 import RecommendedRepositoriesList from "../components/RecommendedRepositoriesList";
 import { rankRepositoriesFromIssues } from "../utils/repoRecommendations";
 import ExternalContributions, { type ExternalPrHistory } from "../components/ExternalContributions";
@@ -40,6 +42,11 @@ import { KeyboardShortcutsDialog } from "../components/KeyboardShortcutsDialog";
 import OnboardingTour, { ONBOARDING_TOUR_STORAGE_KEY } from "../components/OnboardingTour";
 import { issueMatchesProgram } from "../utils/programs";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
+import {
+  computeIssueFacets,
+  extractAvailableCustomLabels,
+  extractAvailableLanguages,
+} from "../utils/issueFacets";
 import { getMockRecommendedIssues } from "../data/mockIssues";
 import { exportRecommendedIssues, type IssueExportFormat } from "../utils/exportIssues";
 import {
@@ -497,14 +504,16 @@ export default function Home() {
     });
   };
 
-  // Dynamic language options extracted from recommendations
-  const availableLanguages = useMemo(() => {
-    const langs = new Set<string>();
-    recommendations.forEach((rec) => {
-      if (rec.language) langs.add(rec.language);
-    });
-    return Array.from(langs).sort();
-  }, [recommendations]);
+  // Dynamic language and custom label options extracted from recommendations
+  const availableLanguages = useMemo(
+    () => extractAvailableLanguages(recommendations),
+    [recommendations]
+  );
+
+  const availableLabels = useMemo(
+    () => extractAvailableCustomLabels(recommendations),
+    [recommendations]
+  );
 
   // Dynamic set of selectable target skills for learning mode
   const selectableSkills = useMemo(() => {
@@ -600,6 +609,40 @@ export default function Home() {
     minScoreFilter,
     searchQuery,
   ]);
+
+  // Client-side faceted counts for language and label filters (Issue #521)
+  const recommendationFacets = useMemo(
+    () =>
+      computeIssueFacets(
+        rankedRecommendations,
+        {
+          languageFilter,
+          labelFilter,
+          programFilter: selectedProgram,
+          minScoreFilter,
+          searchQuery,
+          showHidden,
+          hiddenIds,
+          getIssueId: hiddenIssueId,
+        },
+        {
+          languages: availableLanguages,
+          customLabels: availableLabels,
+        }
+      ),
+    [
+      rankedRecommendations,
+      languageFilter,
+      labelFilter,
+      selectedProgram,
+      minScoreFilter,
+      searchQuery,
+      showHidden,
+      hiddenIds,
+      availableLanguages,
+      availableLabels,
+    ]
+  );
 
   // Reset selected issue index when filtered list shrinks or clears
   useEffect(() => {
@@ -812,7 +855,7 @@ export default function Home() {
           });
           return;
         }
-        if (err.status === 429) {
+        if (err.status === 429 || err.code === "RATE_LIMIT_EXCEEDED") {
           dispatchAnalyzer({
             type: "rate-limited",
             requestId,
@@ -1268,25 +1311,15 @@ export default function Home() {
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-                  <span className={theme === "dark" ? "text-gray-400" : "text-gray-600"}>
-                    {t("hero.tryExample", "Try an example:")}
-                  </span>
-                  {["torvalds", "gaearon", "sindresorhus"].map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      disabled={isAnalyzing}
-                      onClick={() => {
-                        setUsername(example);
-                        analyzeProfile(example);
-                      }}
-                      className="rounded-full border border-white/15 bg-white/5 px-3 py-1 font-medium transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      @{example}
-                    </button>
-                  ))}
-                </div>
+                <ExampleProfilesRow
+                  disabled={isAnalyzing}
+                  activeUsername={profile?.username}
+                  theme={theme}
+                  onSelect={(exampleUsername) => {
+                    setUsername(exampleUsername);
+                    analyzeProfile(exampleUsername);
+                  }}
+                />
 
                 <RecentSearches
                   searches={recentSearches}
@@ -1897,6 +1930,19 @@ export default function Home() {
                     </div>
                   )}
 
+                  {/* Why Isn't This Recommended? Checker (Issue #518) */}
+                  {profile && (
+                    <WhyNotRecommendedChecker
+                      username={profile.username}
+                      skills={activeSkills}
+                      languageFilter={languageFilter}
+                      labelFilter={labelFilter}
+                      selectedProgram={selectedProgram}
+                      minScore={minScoreFilter}
+                      theme={theme}
+                    />
+                  )}
+
                   {/* Filter Toolbar (Issue #47) */}
                   {recommendations.length > 0 && (
                     <div
@@ -1944,6 +1990,7 @@ export default function Home() {
                             id="issue-lang-filter"
                             value={languageFilter}
                             onChange={(e) => setLanguageFilter(e.target.value)}
+                            aria-label="Filter issues by programming language"
                             className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
                               theme === "dark"
                                 ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
@@ -1951,11 +1998,12 @@ export default function Home() {
                             }`}
                           >
                             <option value="all">
-                              {t("recommendations.allLanguages", "All Languages")}
+                              {t("recommendations.allLanguages", "All Languages")} (
+                              {recommendationFacets.languageAllCount})
                             </option>
-                            {availableLanguages.map((lang) => (
-                              <option key={lang} value={lang}>
-                                {lang}
+                            {recommendationFacets.languageOptions.map((opt) => (
+                              <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                                {opt.label} ({opt.count})
                               </option>
                             ))}
                           </select>
@@ -1981,6 +2029,7 @@ export default function Home() {
                             id="issue-label-filter"
                             value={labelFilter}
                             onChange={(e) => setLabelFilter(e.target.value)}
+                            aria-label="Filter issues by label type"
                             className={`mt-1.5 w-full rounded-xl border px-3 py-2 text-xs outline-none transition ${
                               theme === "dark"
                                 ? "border-white/10 bg-[#0c101d] text-white focus:border-purple-400"
@@ -1988,14 +2037,22 @@ export default function Home() {
                             }`}
                           >
                             <option value="all">
-                              {t("recommendations.allLabels", "All Labels")}
+                              {t("recommendations.allLabels", "All Labels")} (
+                              {recommendationFacets.labelAllCount})
                             </option>
-                            <option value="good-first-issue">
-                              {t("recommendations.goodFirstIssue", "Good First Issue")}
-                            </option>
-                            <option value="help-wanted">
-                              {t("recommendations.helpWanted", "Help Wanted")}
-                            </option>
+                            {recommendationFacets.labelOptions.map((opt) => {
+                              const labelText =
+                                opt.value === "good-first-issue"
+                                  ? t("recommendations.goodFirstIssue", "Good First Issue")
+                                  : opt.value === "help-wanted"
+                                    ? t("recommendations.helpWanted", "Help Wanted")
+                                    : opt.label;
+                              return (
+                                <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                                  {labelText} ({opt.count})
+                                </option>
+                              );
+                            })}
                           </select>
                         </div>
 
@@ -2101,6 +2158,16 @@ export default function Home() {
                           />
                         </div>
                       </div>
+
+                      <p
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                        data-testid="filter-facet-announcement"
+                        className="sr-only"
+                      >
+                        {recommendationFacets.announcement}
+                      </p>
 
                       {hasActiveFilters && (
                         <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3 text-xs">
