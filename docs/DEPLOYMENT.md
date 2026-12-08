@@ -1,201 +1,213 @@
-# OpenSourceMate Deployment Guide & Production Checklist
+# OpenSourceMate Deployment & Self-Hosting Guide
 
-This guide provides end-to-end instructions for deploying **OpenSourceMate** to production environments, configuring cross-origin communication between the Next.js frontend and FastAPI backend, and performing pre-release verification.
+Host your own instance of **OpenSourceMate** on common free-tier cloud providers (**Vercel** for the Next.js frontend and **Render** or **Railway** for the FastAPI backend), or locally with **Docker Compose**.
 
 ---
 
-## Table of Contents
+## Quick One-Click Deploy
+
+Deploy the **Backend** first so you have its public HTTPS URL ready for the frontend's `NEXT_PUBLIC_API_URL` setting.
+
+| Component | Recommended Free Tier | One-Click Deploy |
+|---|---|---|
+| **Backend** (FastAPI / Python 3.12) | **Render** Web Service (Free plan via [`render.yaml`](../render.yaml)) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Muskankr/OpenSourceMate) |
+| **Backend** (Alternative) | **Railway** (Python / Root Directory `backend`) | [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new) |
+| **Frontend** (Next.js / Node 22) | **Vercel** Hobby Tier (`root-directory=frontend`) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FMuskankr%2FOpenSourceMate&root-directory=frontend&env=NEXT_PUBLIC_API_URL,NEXT_PUBLIC_SITE_URL&envDescription=URL%20of%20your%20deployed%20FastAPI%20backend%20and%20frontend%20site&project-name=opensourcemate-frontend&repository-name=opensourcemate) |
+
+---
+
+## Contents
 
 1. [Architecture Overview](#1-architecture-overview)
-2. [Frontend Deployment (Vercel)](#2-frontend-deployment-vercel)
-3. [Backend Deployment (Render, Railway, or VPS)](#3-backend-deployment)
-4. [Connecting Frontend and Backend (CORS & Networking)](#4-connecting-frontend-and-backend)
-5. [Complete Environment Variable Reference](#5-complete-environment-variable-reference)
-6. [Pre-Release Production Checklist](#6-pre-release-production-checklist)
-7. [Troubleshooting & Common Deployment Issues](#7-troubleshooting--common-deployment-issues)
+2. [Step 1: Deploy the Backend (Render or Railway)](#2-step-1-deploy-the-backend-render-or-railway)
+3. [Step 2: Deploy the Frontend (Vercel)](#3-step-2-deploy-the-frontend-vercel)
+4. [Step 3: GitHub Token & CORS Checklist](#4-step-3-github-token--cors-checklist)
+5. [Alternative: Docker Compose / Self-Hosted VPS](#5-alternative-docker-compose--self-hosted-vps)
+6. [Complete Environment Variable Reference](#6-complete-environment-variable-reference)
+7. [Verification & Troubleshooting](#7-verification--troubleshooting)
 
 ---
 
 ## 1. Architecture Overview
 
-OpenSourceMate consists of two independently deployable components:
+OpenSourceMate has two independently deployable services:
 
 ```text
 ┌─────────────────────────────────┐         HTTPS / JSON REST          ┌──────────────────────────────────┐
 │        Next.js Frontend         │ ─────────────────────────────────> │         FastAPI Backend          │
-│       (Hosted on Vercel)        │                                    │  (Render / Railway / Fly.io / VPS)│
-│ open-source-mate-tawny.vercel...│ <───────────────────────────────── │    api.opensourcemate.com        │
+│       (Hosted on Vercel)        │                                    │  (Render / Railway / Docker/VPS) │
+│   https://your-app.vercel.app   │ <───────────────────────────────── │   https://your-api.onrender.com  │
 └─────────────────────────────────┘           CORS Allowed             └──────────────────────────────────┘
                                                                                          │
                                                                                          ▼
                                                                                GitHub REST API v3
-                                                                               api.github.com
+                                                                                 api.github.com
 ```
 
-- **Frontend**: Next.js 15 (React 19, TypeScript, Tailwind CSS), optimized for edge delivery on **Vercel**.
-- **Backend**: Python 3.10+ FastAPI application served with Uvicorn, deployable to any container platform or PaaS (Render, Railway, Fly.io, AWS, or Ubuntu VPS).
+- **Frontend (`frontend/`)**: Next.js 16 (React 19, TypeScript, Tailwind CSS), Node.js `>=22 <23`.
+- **Backend (`backend/`)**: FastAPI + Uvicorn (Python 3.12), stateless with in-memory TTL caching (no database required).
 
 ---
 
-## 2. Frontend Deployment (Vercel)
+## 2. Step 1: Deploy the Backend (Render or Railway)
 
-Follow these steps to deploy the frontend from a fresh Vercel account:
+### Option A: Render (Free Tier via Blueprint)
 
-### Step 1: Import GitHub Repository
-1. Log in to your [Vercel Dashboard](https://vercel.com).
-2. Click **Add New...** > **Project**.
-3. Select your fork or the official `OpenSourceMate` repository and click **Import**.
+1. Click the **Deploy to Render** button above (or go to [Render Dashboard](https://dashboard.render.com) > **New** > **Blueprint** and connect your fork).
+2. Render automatically reads [`render.yaml`](../render.yaml), configures the `opensourcemate-api` service with `rootDir: backend`, sets `ENVIRONMENT=production` and `DEBUG=False`, and auto-generates a cryptographic `SECRET_KEY`.
+3. When prompted for `GITHUB_TOKEN`, paste a read-only GitHub Personal Access Token (recommended to avoid the 60 req/hr limit; you can also add it later).
+4. Wait for the build (`pip install -r requirements.txt`) and health check (`/health`) to turn green.
+5. Copy your new backend URL (for example `https://opensourcemate-api-xxxx.onrender.com`).
 
-### Step 2: Configure Project Settings
-In the Vercel project configuration screen:
-- **Project Name**: `opensource-mate` (or your preferred name).
-- **Framework Preset**: `Next.js` (detected automatically).
-- **Root Directory**: Click **Edit** and set it to:
-  ```text
-  frontend
-  ```
-- **Build Command**: `npm run build` (default).
-- **Output Directory**: `.next` (default).
-- **Install Command**: `npm install` (default).
-
-### Step 3: Set Environment Variables
-Expand the **Environment Variables** section and configure:
-
-| Variable | Recommended Value | Description |
-|---|---|---|
-| `NEXT_PUBLIC_API_URL` | `https://api.your-backend-domain.com` | Base URL of your deployed FastAPI backend server (no trailing slash). |
-| `NEXT_PUBLIC_SITE_URL` | `https://your-project.vercel.app` | Canonical domain used for sitemap generation and OpenGraph cards. |
-
-> **Note**: Variables prefixed with `NEXT_PUBLIC_` are baked into client bundles at build time. Never place secrets or private API keys here.
-
-### Step 4: Deploy
-Click **Deploy**. Vercel will build and deploy the Next.js frontend within 1-2 minutes.
-
----
-
-## 3. Backend Deployment
-
-The backend can be hosted on any service supporting Python 3.10+ and long-running web processes.
-
-### Option A: Render (Web Service)
-1. In your [Render Dashboard](https://dashboard.render.com), click **New** > **Web Service**.
-2. Connect your GitHub repository.
-3. Configure settings:
-   - **Root Directory**: `backend`
-   - **Runtime**: `Python 3`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-4. Under **Advanced** > **Environment Variables**, configure required production settings (see [Environment Variables](#backend-production-variables) below).
+> **Render Free Tier Note**: Free web services spin down after 15 minutes of inactivity and take ~30–50 seconds to cold-start on the next request.
 
 ### Option B: Railway
-1. In your [Railway Dashboard](https://railway.app), click **New Project** > **Deploy from GitHub repo**.
-2. In service settings, set **Root Directory** to `/backend`.
-3. Set build command: `pip install -r requirements.txt`.
-4. Set start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-5. Add production environment variables.
 
-### Option C: Ubuntu VPS with Systemd & Nginx
-If deploying on a Linux VM:
-```bash
-# 1. Clone and set up virtualenv
-cd /var/www/OpenSourceMate/backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-
-# 2. Run with production settings
-export ENVIRONMENT=production
-export DEBUG=False
-export SECRET_KEY="your-secure-random-32-byte-secret"
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-Configure Nginx as a reverse proxy passing `Host`, `X-Real-IP`, and `X-Forwarded-For` headers.
+1. Open [Railway](https://railway.com/new) (**Deploy from GitHub repo**) and select your fork of `OpenSourceMate`.
+2. Open **Service Settings**:
+   - **Root Directory**: `backend`
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Healthcheck Path**: `/health`
+3. Under **Variables**, add:
+   - `ENVIRONMENT=production`
+   - `DEBUG=False`
+   - `SECRET_KEY=<32-char random hex>` (generate with `python3 -c "import secrets; print(secrets.token_hex(32))"`)
+   - `ALLOWED_HOSTS=*` (or your `.up.railway.app` domain)
+   - `CORS_ORIGINS=http://localhost:3000` (update after deploying Vercel)
+   - `GITHUB_TOKEN=<optional read-only token>`
+4. Under **Settings > Networking**, click **Generate Domain** and copy your Railway HTTPS URL (e.g., `https://opensourcemate-api.up.railway.app`).
 
 ---
 
-## 4. Connecting Frontend and Backend
+## 3. Step 2: Deploy the Frontend (Vercel)
 
-Cross-origin resource sharing (CORS) must be configured so the browser allows the frontend to communicate with the backend:
+Vercel's Hobby plan hosts Next.js frontends for free:
 
-1. **Frontend to Backend**:
-   - In Vercel, set `NEXT_PUBLIC_API_URL=https://api.yourdomain.com`.
-   - The frontend's `apiClient.ts` will direct all profile, skill, and recommendation queries to this endpoint.
-2. **Backend to Frontend (CORS)**:
-   - In your backend environment settings, configure:
-     ```bash
-     CORS_ORIGINS=https://your-project.vercel.app,https://open-source-mate-tawny.vercel.app
-     ```
-   - Multiple origins can be comma-separated without spaces.
-3. **Allowed Hosts**:
-   - Set `ALLOWED_HOSTS` to your backend hostname (e.g. `api.yourdomain.com`) to prevent HTTP Host Header injection attacks.
+1. Click **Deploy with Vercel** above (or go to [Vercel Dashboard](https://vercel.com) > **Add New... > Project** and import your fork).
+2. Confirm **Root Directory** is set to:
+   ```text
+   frontend
+   ```
+3. Configure **Environment Variables**:
 
----
-
-## 5. Complete Environment Variable Reference
-
-### Backend Production Variables
-
-| Variable | Required in Prod? | Example Value | Description |
+| Variable | Example Value | Required | Notes |
 |---|---|---|---|
-| `ENVIRONMENT` | **Yes** | `production` | Enables strict production assertions. |
-| `DEBUG` | **Yes** | `False` | **Must be False** in production. Startup fails if True. |
-| `SECRET_KEY` | **Yes** | `8f4b2c1e9a3d7f0e...` | Cryptographic secret (minimum 16 chars). Generate with `python -c "import secrets; print(secrets.token_hex(32))"`. |
-| `ALLOWED_HOSTS` | **Yes** | `api.opensourcemate.com` | Permitted Host headers for TrustedHostMiddleware. |
-| `CORS_ORIGINS` | **Yes** | `https://your-frontend.vercel.app` | Comma-separated list of allowed frontend origins. |
-| `GITHUB_TOKEN` | Recommended | `ghp_xxxxxxxxxxxx` | Personal Access Token raising GitHub API rate limit from 60 to 5,000 req/hr. |
-| `GITHUB_CACHE_TTL` | Optional | `300` | In-memory cache duration in seconds (default: 300). |
-| `AI_API_KEY` | Optional | `sk-proj-...` | OpenAI API key for AI match explanations (gracefully falls back if omitted). |
-| `AI_MODEL` | Optional | `gpt-4o-mini` | LLM model name. |
+| `NEXT_PUBLIC_API_URL` | `https://opensourcemate-api-xxxx.onrender.com` | **Yes** | Your deployed backend URL, **without** a trailing `/`. |
+| `NEXT_PUBLIC_SITE_URL` | `https://your-app.vercel.app` | Recommended | Canonical URL used in `sitemap.xml` and OpenGraph metadata. |
+| `NEXT_PUBLIC_USE_MOCKS` | `false` | Optional | Keep `false` in production so live GitHub data is queried. |
+
+4. Click **Deploy** and copy your assigned Vercel URL (e.g., `https://your-app.vercel.app`).
+
+> **Important**: `NEXT_PUBLIC_*` variables are embedded at build time and visible in client JavaScript. **Never** put `GITHUB_TOKEN`, `SECRET_KEY`, or `AI_API_KEY` in Vercel frontend variables.
 
 ---
 
-## 6. Pre-Release Production Checklist
+## 4. Step 3: GitHub Token & CORS Checklist
 
-Run through this checklist before launching or rolling out a new release:
+After both services are deployed, connect them securely using this checklist:
 
-### ⚙️ 1. Environment & Configuration
-- [ ] `ENVIRONMENT=production` is set in the backend host.
-- [ ] `DEBUG=False` is confirmed (FastAPI will abort startup if set to True).
-- [ ] `SECRET_KEY` is set to a unique, cryptographically random string (32+ characters).
-- [ ] `CORS_ORIGINS` includes the exact production Vercel URL (with `https://`, no trailing slash).
-- [ ] `ALLOWED_HOSTS` matches the production API domain.
-- [ ] `NEXT_PUBLIC_API_URL` on Vercel points to the backend API domain.
+### GitHub Token Checklist
+- [ ] Create a **Fine-Grained Personal Access Token** (or Classic PAT with no sensitive write scopes) at GitHub **Settings > Developer settings > Personal access tokens**.
+- [ ] Grant **read-only access to public repositories** only (no private repo, admin, or write permissions are used by OpenSourceMate).
+- [ ] Add `GITHUB_TOKEN` to your **backend** host environment variables (Render or Railway) — **never** on Vercel.
+- [ ] Verify token status at `https://<your-backend-domain>/api/health/diagnostics`:
+  - `token_configured` should be `true`
+  - `rate_limit.core.limit` should be `5000` (instead of `60` unauthenticated)
 
-### 🩺 2. Health & Connectivity Verification
-- [ ] Test public health endpoint:
-  ```bash
-  curl -i https://api.yourdomain.com/api/health
-  # Expected: HTTP 200 OK with {"status": "healthy", "service": "OpenSourceMate API"}
+### CORS & Allowed Hosts Checklist
+- [ ] Update `CORS_ORIGINS` on your backend host to match your exact Vercel URL(s):
+  ```text
+  CORS_ORIGINS=https://your-app.vercel.app
   ```
-- [ ] Test diagnostics endpoint:
-  ```bash
-  curl -i https://api.yourdomain.com/api/health/diagnostics
-  # Expected: HTTP 200 OK with github_api status "reachable" and rate_limit remaining > 0
+  - Include `https://` and omit any trailing `/`.
+  - To allow multiple origins (e.g., preview + custom domain), use comma-separated values (`https://app-1.vercel.app,https://opensourcemate.dev`) or a JSON array (`["https://app-1.vercel.app","https://opensourcemate.dev"]`).
+- [ ] If you enable optional **Sign in with GitHub** OAuth (`GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`), set:
+  ```text
+  CORS_ALLOW_CREDENTIALS=true
+  FRONTEND_URL=https://your-app.vercel.app
+  OAUTH_REDIRECT_URI=https://<your-backend-domain>/api/auth/callback
   ```
-
-The same health check, plus a profile and skill analysis for a known user, runs automatically after production deployments and every 6 hours. See [Post-Deployment Smoke Test](smoke-test.md).
-
-### 🧪 3. End-to-End User Verification
-- [ ] Open frontend in a browser (e.g., `https://your-frontend.vercel.app`).
-- [ ] Enter a real GitHub username (e.g., `octocat` or `torvalds`) and click **Analyze Profile**.
-- [ ] Verify profile stats (avatar, repo count, followers) load without errors.
-- [ ] Verify skill chart and proficiency badges render.
-- [ ] Verify recommended issues appear and the starter contribution claim comment copies to clipboard.
-- [ ] Test Dark and Light theme toggles.
-- [ ] Verify `/privacy` page loads and the `/sitemap.xml` returns valid XML.
+  *(Browsers reject wildcard `*` origins when `CORS_ALLOW_CREDENTIALS=true`, so explicit origins in `CORS_ORIGINS` are required.)*
+- [ ] Restrict `ALLOWED_HOSTS` on your backend to your deployed API hostname once verified:
+  ```text
+  ALLOWED_HOSTS=opensourcemate-api-xxxx.onrender.com
+  ```
+- [ ] Restart / redeploy the backend service so updated environment variables take effect.
 
 ---
 
-## 7. Troubleshooting & Common Deployment Issues
+## 5. Alternative: Docker Compose / Self-Hosted VPS
 
-### Issue 1: CORS Error in Browser Console
-* **Symptom**: `Access to fetch at 'https://api.yourdomain.com/...' from origin 'https://frontend.vercel.app' has been blocked by CORS policy`.
-* **Fix**: Ensure your frontend domain is present in `CORS_ORIGINS` in your backend environment variables (exact match, including `https://` and no trailing slash). Restart backend after updating.
+You can also run both services together using [`docker-compose.yml`](../docker-compose.yml), [`backend/Dockerfile`](../backend/Dockerfile), and [`frontend/Dockerfile`](../frontend/Dockerfile):
 
-### Issue 2: Backend Fails on Startup with `ValueError: SECRET_KEY...`
-* **Symptom**: Application crashes immediately on boot with `ValueError: SECRET_KEY must be set to a secure, unique string...`.
-* **Fix**: In production mode (`ENVIRONMENT=production`), OpenSourceMate enforces strict security and rejects blank or default secret keys. Set a random 32-character secret key.
+```bash
+# Optional: set GITHUB_TOKEN in your shell to avoid 60 req/hr rate limits
+export GITHUB_TOKEN="github_pat_example_readonly"
+docker compose up --build
+```
 
-### Issue 3: GitHub 429 Rate Limit Errors
-* **Symptom**: API returns `RATE_LIMIT_EXCEEDED` error code.
-* **Fix**: Unauthenticated GitHub requests are capped at 60 requests/hour across the server IP. Set a `GITHUB_TOKEN` (classic or fine-grained with public read-only access) in backend environment variables to raise the limit to 5,000 requests/hour.
+For a single Ubuntu VPS, run Uvicorn behind Nginx with `ENVIRONMENT=production`, `DEBUG=False`, a unique `SECRET_KEY`, and HTTPS via Let's Encrypt.
+
+---
+
+## 6. Complete Environment Variable Reference
+
+### Backend Variables (`backend/app/config.py`)
+
+| Variable | Required in Prod? | Safe Example Value | Description |
+|---|---|---|---|
+| `ENVIRONMENT` | **Yes** | `production` | Enables strict production startup invariants (`development` / `production` / `testing`). |
+| `DEBUG` | **Yes** | `False` | **Must be `False`** when `ENVIRONMENT=production` (startup fails if `True`). |
+| `SECRET_KEY` | **Yes** | `9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d` | Random secret (`>= 16` chars, non-default). Generate via `python3 -c "import secrets; print(secrets.token_hex(32))"`. |
+| `CORS_ORIGINS` | **Yes** | `https://your-app.vercel.app` | Comma-separated list or JSON array of allowed frontend origins. |
+| `ALLOWED_HOSTS` | Recommended | `your-api.onrender.com` | Hostnames accepted by `TrustedHostMiddleware` (default `["*"]`). |
+| `GITHUB_TOKEN` | Recommended | `github_pat_example_readonly` | Raises GitHub REST API quota from 60 to 5,000 requests/hour. |
+| `GITHUB_CACHE_TTL` | Optional | `300` | In-memory cache TTL in seconds (`0` disables caching). |
+| `API_DOCS_ENABLED` | Optional | `false` | Defaults off in production; set `true` to expose `/docs`, `/redoc`, and `/openapi.json`. |
+| `CORS_ALLOW_CREDENTIALS` | Optional | `false` | Set `true` only if enabling GitHub OAuth session cookies. |
+| `GITHUB_CLIENT_ID` | Optional | `Ov23liExampleClientId` | GitHub OAuth App Client ID for optional "Sign in with GitHub". |
+| `GITHUB_CLIENT_SECRET` | Optional | `example_oauth_client_secret` | GitHub OAuth App Client Secret. |
+| `OAUTH_REDIRECT_URI` | Optional | `https://your-api.onrender.com/api/auth/callback` | Registered OAuth callback URL matching your GitHub OAuth App settings. |
+| `FRONTEND_URL` | Optional | `https://your-app.vercel.app` | Frontend redirect target after OAuth login. |
+| `AI_API_KEY` | Optional | `sk-proj-example` | OpenAI key for LLM match explanations (falls back to deterministic templates if unset). |
+| `AI_MODEL` | Optional | `gpt-4o-mini` | Model identifier used when `AI_API_KEY` is configured. |
+| `GEMINI_API_KEY` | Optional | `AIzaExampleKey` | Optional Gemini API key fallback in `AISettings`. |
+| `METRICS_ENABLED` | Optional | `false` | Enables `/metrics` endpoint when set to `true`. |
+
+### Frontend Variables (`frontend/.env.example`)
+
+| Variable | Required in Prod? | Safe Example Value | Description |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_URL` | **Yes** | `https://your-api.onrender.com` | Base URL of your deployed FastAPI backend (no trailing slash). |
+| `NEXT_PUBLIC_SITE_URL` | Recommended | `https://your-app.vercel.app` | Public frontend URL used for canonical links, `sitemap.xml`, and OpenGraph metadata. |
+| `NEXT_PUBLIC_USE_MOCKS` | Optional | `false` | Enables offline MSW mocks for local frontend-only development (`false` in production). |
+
+---
+
+## 7. Verification & Troubleshooting
+
+### Verify Your Instance
+
+1. **Liveness & Readiness**:
+   ```bash
+   curl -i https://your-api.onrender.com/health
+   curl -i https://your-api.onrender.com/ready
+   ```
+2. **Diagnostics** (confirms GitHub reachability and `token_configured`):
+   ```bash
+   curl -i https://your-api.onrender.com/api/health/diagnostics
+   ```
+3. **End-to-End Flow**:
+   Open `https://your-app.vercel.app`, enter `octocat`, click **Analyze Profile**, and verify the profile card, skill chart, and recommended issues render without CORS errors in browser DevTools.
+4. *(Optional)* Configure the automated [Post-Deployment Smoke Test](smoke-test.md) workflow via repository variables.
+
+### Common Issues
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Browser shows `blocked by CORS policy` | `CORS_ORIGINS` does not exactly match Vercel URL | Set `CORS_ORIGINS=https://your-app.vercel.app` (exact scheme, no trailing `/`) and redeploy backend. |
+| Backend crashes at startup with `ValueError: SECRET_KEY...` | Default or short `SECRET_KEY` with `ENVIRONMENT=production` | Set a unique 32+ character `SECRET_KEY` (or let `render.yaml` generate one). |
+| Backend crashes at startup with `ValueError: DEBUG must be set to False` | `DEBUG=True` while `ENVIRONMENT=production` | Set `DEBUG=False` in backend env vars. |
+| `400 Invalid host header` on requests | `ALLOWED_HOSTS` does not include the Render/Railway domain | Include your backend hostname in `ALLOWED_HOSTS` (or `*` temporarily while testing). |
+| `429 RATE_LIMIT_EXCEEDED` errors | Missing `GITHUB_TOKEN` (60 req/hr limit hit) | Add a read-only `GITHUB_TOKEN` on the backend or enable optional visitor OAuth sign-in. |

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     # Network, Hosts & CORS
     # -------------------------------------------------------------------------
     allowed_hosts: list[str] = ["*"]
+    frontend_url: str | None = None
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
@@ -53,6 +54,8 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     # Optional. Raises GitHub rate limit from 60 to 5,000 requests/hour.
     github_token: str | None = None
+    # Optional base URL override for local mocked GitHub API load/integration testing.
+    github_api_base_url: str = "https://api.github.com"
 
     # Optional GitHub OAuth Sign-In (Issues #437 and #482)
     github_oauth_client_id: str | None = None
@@ -66,8 +69,22 @@ class Settings(BaseSettings):
     oauth_redirect_uri: str | None = "http://localhost:8000/api/auth/callback"
     oauth_session_max_age_seconds: int = 86400
 
-    # How long (in seconds) GitHub responses are cached in memory. 0 to disable.
+    # How long (in seconds) GitHub responses are cached. 0 to disable.
     github_cache_ttl: int = 300
+
+    # Persistent Cache Backend Configuration (Issue #525)
+    # Supported values: "memory" (default), "sqlite", "redis".
+    cache_backend: str = "memory"
+    # Schema/format version key included in every stored entry so stale formats are ignored.
+    cache_version: str = "v1"
+    # SQLite database path when cache_backend="sqlite".
+    cache_sqlite_path: str = ".cache/opensourcemate_cache.db"
+    # Redis connection URL when cache_backend="redis" (e.g. redis://localhost:6379/0).
+    cache_redis_url: str | None = None
+    # Maximum entries retained in memory/SQLite and fallback caches.
+    cache_max_entries: int = 1000
+    # TTL in seconds for stored HTTP ETag conditional entries in persistent backends.
+    cache_etag_ttl: int = 86400
 
     # GitHub repository pagination configuration (Issue #129)
     # Maximum number of repository pages to fetch per user analysis.
@@ -99,6 +116,20 @@ class Settings(BaseSettings):
     api_rate_limit_enabled: bool = True
     api_rate_limit_per_minute: int = 60
     api_rate_limit_burst: int = 25
+    api_analyze_rate_limit_per_minute: int = 30
+    api_analyze_rate_limit_burst: int = 15
+
+    # -------------------------------------------------------------------------
+    # Issue Filtering Configuration (Issue #25 extension)
+    # -------------------------------------------------------------------------
+    # Skip issues that already have one or more assignees assigned
+    issue_filter_skip_assigned: bool = True
+    # Skip issues belonging to archived repositories
+    issue_filter_skip_archived: bool = True
+    # Maximum days of repository inactivity allowed before issues are skipped (0 to disable)
+    issue_filter_max_repo_inactive_days: int = 90
+    # Optional path to JSON configuration file overriding filter thresholds
+    issue_filter_config_path: str = "data/issue_filters.json"
 
     # -------------------------------------------------------------------------
     # AI Analysis Configuration
@@ -116,6 +147,18 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     # Validators
     # -------------------------------------------------------------------------
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def parse_log_level(cls, value: Any) -> str:
+        """Parse, validate, and normalize configured log level from LOG_LEVEL env var."""
+        if isinstance(value, str):
+            clean = value.strip().upper()
+            if clean == "WARN":
+                return "WARNING"
+            if clean in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+                return clean
+        return "INFO"
+
     @field_validator(
         "allowed_hosts",
         "cors_origins",
@@ -149,6 +192,12 @@ class Settings(BaseSettings):
         """Enforce strict production invariants and sane development defaults."""
         env_norm = (self.environment or "development").strip().lower()
         is_prod = env_norm in ("production", "prod")
+
+        # Automatically include configured frontend_url in CORS origins
+        if self.frontend_url:
+            clean_origin = self.frontend_url.strip().rstrip("/")
+            if clean_origin and clean_origin not in self.cors_origins:
+                self.cors_origins.append(clean_origin)
 
         # 1. Resolve debug default based on environment if not explicitly set
         if self.debug is None:

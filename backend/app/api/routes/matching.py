@@ -22,7 +22,10 @@ from app.services.program_service import (
     get_program_by_id_or_name,
     issue_matches_program,
 )
+from app.services.related_skills_service import get_related_skill_suggestions
+from app.cache import cache
 from app.services.skill_service import analyze_skills
+from app.services.why_not_recommended_service import check_why_not_recommended
 from app.utils.validation import is_valid_skill, validate_github_username
 
 router = APIRouter(
@@ -164,6 +167,9 @@ async def get_matched_issues(
                 language=skill,
                 label="good first issue",
                 per_page=10,
+                skip_assigned=skip_assigned,
+                skip_archived=skip_archived,
+                max_repo_inactive_days=max_repo_inactive_days,
             )
 
             found_issues.extend(result["issues"])
@@ -237,6 +243,7 @@ async def get_matched_issues(
                 "matched_skills": match["matched_skills"],
                 "score_method": match["score_method"],
                 "freshness": match.get("freshness"),
+                "clarity": match.get("clarity"),
                 "_raw_score": match["raw_score"],
             }
         )
@@ -350,6 +357,70 @@ async def explain_recommendation(payload: dict):
     if not issue:
         raise HTTPException(status_code=400, detail="Missing issue data")
     return await generate_issue_match_explanation(issue, user_skills)
+
+
+@router.post(
+    "/why-not",
+    summary="Explain why a GitHub issue or repository is excluded or where it ranks (Issue #518)",
+)
+async def why_not_recommended(payload: dict[str, Any]):
+    """Check a GitHub issue or repository URL against normal filters and scoring for a profile."""
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    raw_url = payload.get("url")
+    raw_skills = payload.get("skills")
+    username = payload.get("username")
+    program = payload.get("program")
+    language_filter = payload.get("language_filter")
+    label_filter = payload.get("label_filter")
+    exclude_stale = bool(payload.get("exclude_stale", False))
+    min_score = int(payload.get("min_score", 0) or 0)
+    limit = int(payload.get("limit", 20) or 20)
+    refresh = bool(payload.get("refresh", False))
+
+    user_skills: list[Any] = []
+    if isinstance(raw_skills, list):
+        user_skills = [s for s in raw_skills if s]
+    elif isinstance(username, str) and username.strip():
+        validated_username = validate_github_username(username)
+        cached_repos = cache.get(f"github:repos:{validated_username}")
+        if isinstance(cached_repos, list):
+            skill_data = analyze_skills(cached_repos)
+            max_count = max(
+                (s["repository_count"] for s in skill_data.get("skills", [])),
+                default=1,
+            )
+            user_skills = [
+                {
+                    "name": s["name"],
+                    "weight": s["repository_count"] / max_count,
+                }
+                for s in skill_data.get("skills", [])
+            ]
+
+    program_config: dict[str, Any] | None = None
+    if isinstance(program, str) and program.strip() and program.strip().lower() not in ("all", "none"):
+        program_config = get_program_by_id_or_name(program)
+        if not program_config:
+            raise HTTPException(status_code=400, detail=f"Invalid program: '{program}'.")
+
+    try:
+        return await check_why_not_recommended(
+            url=raw_url if isinstance(raw_url, str) else "",
+            user_skills=user_skills,
+            language_filter=language_filter if isinstance(language_filter, str) else None,
+            label_filter=label_filter if isinstance(label_filter, str) else None,
+            program_config=program_config,
+            exclude_stale=exclude_stale,
+            min_score=min_score,
+            limit=limit,
+            refresh=refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except GitHubRateLimitError:
+        raise
 
 
 @router.get(

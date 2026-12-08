@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import time
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -279,6 +280,18 @@ async def github_upstream_handler(request: Request, exc: GitHubUpstreamError):
     )
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content=format_error_content(
+            code="INTERNAL_SERVER_ERROR",
+            message="An unexpected server error occurred. Please try again later.",
+            details=str(exc) if getattr(settings, "debug", False) else None,
+        ),
+    )
+
+
 # ---------------------------------------------------------
 # Health Endpoints
 # ---------------------------------------------------------
@@ -343,6 +356,14 @@ async def api_version_directory():
     }
 
 
+APP_START_TIME: float = time.time()
+
+
+def get_uptime_seconds() -> float:
+    """Calculate backend uptime in seconds since application startup."""
+    return round(time.time() - APP_START_TIME, 2)
+
+
 @app.get(
     "/health",
     response_model=HealthResponseSerializer,
@@ -374,11 +395,12 @@ async def api_version_directory():
     include_in_schema=False,
 )
 async def health_check():
-    """Health check endpoint returning service status, name and version."""
+    """Health check endpoint returning service status, name, version, and uptime."""
     return {
         "status": "healthy",
         "service": "OpenSourceMate API",
         "version": "0.1.0",
+        "uptime": get_uptime_seconds(),
     }
 
 

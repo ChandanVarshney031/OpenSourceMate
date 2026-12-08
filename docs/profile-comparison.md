@@ -15,10 +15,11 @@ The Profile Comparison feature allows developers, team leads, and open-source ma
    - If one developer username is invalid (e.g. 404 Not Found, invalid characters), an inline error card with a retry button is displayed specifically in that developer's column.
    - The valid developer's profile and skills analysis are preserved without interruption.
 
-3. **Skill Diffing Engine**:
+3. **Skill Diffing Engine & Shared-Skill Issues**:
    - **Shared Skills**: Detects skills detected across both repositories, computes distribution percentages, and renders comparative ratio bars.
    - **Unique Skills**: Isolates skills found exclusively in Developer 1's repositories and Developer 2's repositories.
    - **Comparative Matrix**: A unified overview table of all detected technologies.
+   - **Issues Matching Shared Skills**: Reuses the existing matching endpoint (`/api/matching/users/{username}/issues?skills=...`) to surface open issues that match the pair's shared skills so contributors can collaborate together.
 
 4. **Deep Linking & Sharing**:
    - Accessible at `/compare?user1={u1}&user2={u2}`.

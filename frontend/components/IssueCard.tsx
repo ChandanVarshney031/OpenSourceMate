@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { IssueRecommendation } from "../types/api";
 import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
+import IssueClarityBadge from "./IssueClarityBadge";
 import FirstPrChecklistPanel from "./FirstPrChecklistPanel";
 import TimeAgo from "./TimeAgo";
 import { KNOWN_REPO_FRIENDLINESS } from "../utils/repoFriendliness";
@@ -16,8 +17,11 @@ export interface IssueCardProps {
   isMock?: boolean;
   username?: string;
   isHidden?: boolean;
+  isSelected?: boolean;
   onHide?: () => void;
   onRestore?: () => void;
+  onSelect?: (issue: IssueRecommendation) => void;
+  onOpenRepoDetails?: (repository: string, triggerElement: HTMLElement) => void;
 }
 
 export default function IssueCard({
@@ -26,10 +30,20 @@ export default function IssueCard({
   isMock = false,
   username = "",
   isHidden = false,
+  isSelected = false,
   onHide,
   onRestore,
+  onSelect,
+  onOpenRepoDetails,
 }: IssueCardProps) {
   const isDark = theme === "dark";
+  const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (isSelected && cardRef.current && typeof cardRef.current.scrollIntoView === "function") {
+      cardRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [isSelected]);
   const [showLabelHelp, setShowLabelHelp] = useState(false);
 
   const isGoodFirst = issue.labels?.some((l) => l.toLowerCase().includes("good first"));
@@ -82,12 +96,19 @@ export default function IssueCard({
 
   return (
     <article
+      ref={cardRef}
+      data-selected={isSelected ? "true" : "false"}
+      aria-selected={isSelected}
       data-testid="issue-card"
       aria-label={`${issue.title} in ${issue.repository}`}
       className={`rounded-2xl border p-5 transition-all duration-200 hover:border-purple-500/40 ${
-        isDark
-          ? "border-white/10 bg-white/[0.025] hover:bg-white/[0.04]"
-          : "border-gray-200 bg-white shadow-sm hover:shadow-md"
+        isSelected
+          ? isDark
+            ? "border-purple-400 ring-2 ring-purple-500 bg-purple-500/[0.08]"
+            : "border-purple-500 ring-2 ring-purple-500 bg-purple-50/80 shadow-md"
+          : isDark
+            ? "border-white/10 bg-white/[0.025] hover:bg-white/[0.04]"
+            : "border-gray-200 bg-white shadow-sm hover:shadow-md"
       }`}
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -168,6 +189,9 @@ export default function IssueCard({
             >
               {difficulty}
             </span>
+
+            {/* Deterministic Body Clarity Badge (Issue #520) */}
+            <IssueClarityBadge issue={issue} theme={theme} />
 
             {/* Learning Mode Badge */}
             {issue.is_learning_mode && (
@@ -362,11 +386,15 @@ export default function IssueCard({
             </div>
           )}
 
-          {/* First Pull Request Checklist (Issue #475) */}
-          <FirstPrChecklistPanel
+          {/* How to Contribute / First Pull Request Checklist (Issue #400 / #475) */}
+          <HowToContributePanel
             issue={issue}
             theme={theme}
-            hasContributing={KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false}
+            hasContributing={
+              (issue as any).hasContributing ??
+              (issue as any).has_contributing ??
+              KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false
+            }
           />
         </div>
 
@@ -382,6 +410,40 @@ export default function IssueCard({
             <span className="text-sm font-bold sm:text-base">{score}%</span>
             <span className="block text-[10px] uppercase tracking-wider text-gray-400">Match</span>
           </div>
+
+          {/* View Details Button (Issue #340 Drawer) */}
+          {onSelect && (
+            <button
+              type="button"
+              onClick={() => onSelect(issue)}
+              data-testid="view-details-button"
+              aria-label={`View details for "${issue.title}"`}
+              className={`w-full sm:w-auto rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                isDark
+                  ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20"
+                  : "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              View details
+            </button>
+          )}
+
+          {/* Repository Details Drawer Trigger (Issue #444) */}
+          {onOpenRepoDetails && (
+            <button
+              type="button"
+              onClick={(e) => onOpenRepoDetails(issue.repository, e.currentTarget)}
+              data-testid="repo-details-button"
+              aria-label={`View repository details for ${issue.repository}`}
+              className={`rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                isDark
+                  ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20"
+                  : "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              Repo details
+            </button>
+          )}
 
           {/* Link to GitHub */}
           <a

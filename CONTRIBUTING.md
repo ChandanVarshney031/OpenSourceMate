@@ -18,6 +18,7 @@ Thank you for your interest in contributing to **OpenSourceMate**! OpenSourceMat
 - [Running Tests & Coverage](#running-tests--coverage)
 - [Development Workflow](#development-workflow)
   - [Claiming an Issue](#claiming-an-issue)
+  - [Issue Triage & Maintainer Playbook](#issue-triage--maintainer-playbook)
   - [Issue Assignment & Inactivity Policy](#issue-assignment--inactivity-policy)
   - [Proposing Larger Changes (RFC Process)](#proposing-larger-changes-rfc-process)
   - [Branch Naming Conventions](#branch-naming-conventions)
@@ -59,6 +60,12 @@ Before contributing, ensure you have the following installed on your system:
 ---
 
 ## Project Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for Mermaid diagrams and module-by-module explanations of:
+- How a username flows from the frontend through the API to GitHub
+- Which backend services call GitHub vs. run pure computation
+- Where skill, issue, repository, and friendliness scoring happens
+- What the frontend caches (`Service Worker` and `localStorage`) and how backend `TTLCache`/ETag caching works
 
 OpenSourceMate is organized as a monorepo with separate frontend and backend directories:
 
@@ -191,16 +198,17 @@ curl http://localhost:8000/ready
 
 You can develop and test the frontend completely offline without running the backend server or needing a GitHub token:
 
-- **Browser Mocking**: Start Next.js with mocking enabled:
+- **In-App Mock Switch**: Start Next.js with recorded fixtures enabled (excluded automatically from production builds):
   ```bash
-  NEXT_PUBLIC_USE_MOCKS=true npm run dev
+  NEXT_PUBLIC_MOCK_API=1 npm run dev
   ```
+  (`NEXT_PUBLIC_USE_MOCKS=true` is also supported as an alias.)
 - **Lightweight Mock Server**: Run the Node.js mock API server on port 8000:
   ```bash
   npm run mock-server
   ```
 
-See the [Mock API Guide](docs/mock-api.md) for test fixtures (`octocat`, `torvalds`, `not-found`, `rate-limited`).
+See the [Mock API Guide](docs/mock-api.md) for special usernames (`octocat`, `torvalds`, `empty`, `no-issues`, `not-found`, `rate-limited`, `server-error`).
 
 ---
 
@@ -239,7 +247,7 @@ After updating dependencies, install them in a clean environment and run the rel
 ### Frontend (`frontend/.env.local`)
 
 - `NEXT_PUBLIC_API_URL`: Backend API base URL (defaults to `http://localhost:8000`).
-- `NEXT_PUBLIC_USE_MOCKS`: _(Optional)_ Set to `true` to run offline using realistic mock API fixtures.
+- `NEXT_PUBLIC_MOCK_API`: _(Optional)_ Set to `1` (or `NEXT_PUBLIC_USE_MOCKS=true`) to run offline using recorded fixtures (excluded from production builds).
 
 ---
 
@@ -304,6 +312,13 @@ We welcome first-time contributors and experienced developers alike.
 5. Once confirmed, create a feature branch from the latest main and reference the issue in your pull request.
 
 If you can no longer work on a claimed issue, let the maintainers know so someone else can take it.
+
+### Issue Triage & Maintainer Playbook
+
+Maintainers and reviewers follow the [Maintainer Issue Triage Playbook](docs/TRIAGE.md) for:
+- Redirecting questions, early ideas, and showcases to GitHub Discussions (via [`.github/DISCUSSION_TEMPLATE/`](.github/DISCUSSION_TEMPLATE/) and [`.github/ISSUE_TEMPLATE/config.yml`](.github/ISSUE_TEMPLATE/config.yml))
+- Complete definitions of all issue, area, difficulty, and status labels
+- Priority rules (`P0`–`P3`), the `good first issue` readiness checklist, and criteria for closing issues as duplicate or not planned
 
 #### Issue Assignment & Inactivity Policy
 
@@ -435,6 +450,41 @@ Assigned by total lines of code changed (additions + deletions, excluding lockfi
 - It does **not** check out or execute arbitrary code from untrusted forks.
 - All actions are pinned to immutable 40-character commit SHAs for supply chain integrity.
 - Draft pull requests are skipped until marked "Ready for review".
+
+### Dependency Updates & Review Policy
+
+OpenSourceMate uses [Dependabot](https://docs.github.com/en/code-security/dependabot) to keep dependencies secure and up to date across the frontend, backend, and GitHub Actions workflows.
+
+#### 1. Update Schedule & Grouping Configuration
+Configured in [`.github/dependabot.yml`](.github/dependabot.yml):
+- **Schedule**: Weekly on Mondays at 06:00 UTC.
+- **Grouped Updates**: Minor and patch updates are automatically batched into weekly grouped PRs to minimize noise and review fatigue:
+  - `frontend-minor-and-patch`: npm packages in `/frontend` (`chore(deps): ...`, labeled `dependencies`, `frontend`).
+  - `backend-minor-and-patch`: pip packages in `/backend` (`chore(deps): ...`, labeled `dependencies`, `backend`).
+  - `github-actions-minor-and-patch`: GitHub Actions in `/.github/workflows` (`chore(ci): ...`, labeled `dependencies`, `ci`).
+- **Open PR Limit**: Capped at 5 open pull requests per ecosystem.
+- **Major Updates**: Major version bumps remain un-grouped so that potential breaking changes can be evaluated and tested in isolation.
+
+#### 2. Action Pinning & SHA Maintenance
+- **Immutable SHA Pinning**: All GitHub Actions in `.github/workflows/` must be pinned to full 40-character commit SHAs with a trailing version tag comment (e.g., `uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2`).
+- **Automated SHA Maintenance**: Dependabot detects SHA-pinned actions and automatically opens pull requests updating both the commit SHA and the inline `# vX.Y.Z` comment when new action releases are published.
+- **Supply Chain Security**: SHA pinning prevents tag-mutability attacks and guarantees reproducible, tamper-proof CI workflows.
+
+#### 3. Review & Merge Guidelines
+1. **Automated CI Validation**:
+   - Every dependency PR must pass all checks in `.github/workflows/ci.yml` (linting, type checking, unit tests, and builds).
+   - Security scans in `.github/workflows/security.yml` (`npm audit`, `pip-audit`, Bandit, CodeQL) must pass without high or critical findings.
+2. **Reviewing Grouped Minor & Patch Updates**:
+   - Verify that all CI checks pass.
+   - Inspect package release notes in the Dependabot PR description for any deprecations or unexpected runtime behavior changes.
+   - Squash-merge into `main`.
+3. **Reviewing Major Version Updates**:
+   - Review breaking changes and migration guides from the library maintainers.
+   - Test locally (`npm test`, `pytest`, and local smoke test).
+   - Verify backward compatibility and update documentation before merging.
+4. **Security Advisories (CVEs)**:
+   - Security-related PRs from Dependabot security alerts take precedence over routine weekly updates.
+   - For detailed triage instructions, see [docs/security-scanning.md](docs/security-scanning.md) and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ### Updating the changelog
 
