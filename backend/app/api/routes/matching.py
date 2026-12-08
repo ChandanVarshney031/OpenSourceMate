@@ -12,12 +12,20 @@ from app.services.github_service import (
 )
 from app.services.issue_service import search_github_issues
 from app.services.matching_service import build_idf, calculate_issue_score
+from app.services.repo_recommendation_service import (
+    fetch_metadata_for_repositories,
+    rank_repositories,
+    search_cached_issues,
+)
 from app.services.program_service import (
     get_all_programs,
     get_program_by_id_or_name,
     issue_matches_program,
 )
+from app.services.related_skills_service import get_related_skill_suggestions
+from app.cache import cache
 from app.services.skill_service import analyze_skills
+from app.services.why_not_recommended_service import check_why_not_recommended
 from app.utils.validation import is_valid_skill, validate_github_username
 
 router = APIRouter(
@@ -52,12 +60,22 @@ def _atom_element(parent: ElementTree.Element, name: str, text: str) -> None:
     ElementTree.SubElement(parent, f"{{{ATOM_NS}}}{name}").text = text
 
 
-@router.get("/users/{username}/issues")
+@router.get(
+    "/users/{username}/issues",
+    summary="Get personalized issue recommendations (Issue #481)",
+    description=(
+        "Retrieve ranked issue matches tailored to developer skills. "
+        "Supports pagination via limit (default 20, max 100) and cursor (offset). "
+        "Returns next_cursor and total result count."
+    ),
+)
 async def get_matched_issues(
     username: str,
-    exclude_stale: bool = Query(default=False),
-    skills: list[str] | None = Query(default=None),
-    program: str | None = Query(default=None),
+    exclude_stale: bool = Query(default=False, description="Filter out stale issues older than 60 days"),
+    skills: list[str] | None = Query(default=None, description="Explicit skills to match against"),
+    program: str | None = Query(default=None, description="Optional contributor program filter"),
+    limit: int = Query(default=20, ge=1, le=100, description="Maximum number of recommendations to return (Issue #481)"),
+    cursor: int = Query(default=0, ge=0, description="Offset cursor for pagination (Issue #481)"),
 ):
     validated_username = validate_github_username(username)
 
@@ -90,6 +108,9 @@ async def get_matched_issues(
             "username": validated_username,
             "skills": [],
             "recommendations": [],
+            "total": 0,
+            "next_cursor": None,
+            "limit": limit,
         }
 
     repositories = await get_user_repositories(validated_username)
@@ -132,6 +153,9 @@ async def get_matched_issues(
             "username": validated_username,
             "skills": [],
             "recommendations": [],
+            "total": 0,
+            "next_cursor": None,
+            "limit": limit,
         }
 
     found_issues = []
@@ -143,6 +167,9 @@ async def get_matched_issues(
                 language=skill,
                 label="good first issue",
                 per_page=10,
+                skip_assigned=skip_assigned,
+                skip_archived=skip_archived,
+                max_repo_inactive_days=max_repo_inactive_days,
             )
 
             found_issues.extend(result["issues"])
@@ -216,6 +243,7 @@ async def get_matched_issues(
                 "matched_skills": match["matched_skills"],
                 "score_method": match["score_method"],
                 "freshness": match.get("freshness"),
+                "clarity": match.get("clarity"),
                 "_raw_score": match["raw_score"],
             }
         )
@@ -239,14 +267,17 @@ async def get_matched_issues(
             if not (iss.get("freshness") and iss["freshness"].get("is_stale"))
         ]
 
-    # Highest compatibility first.
+    # Highest compatibility first. Break ties deterministically by issue ID
     recommendations.sort(
-        key=lambda issue: issue["_raw_score"],
+        key=lambda issue: (issue["_raw_score"], issue.get("id", 0)),
         reverse=True,
     )
 
-    top_recommendations = recommendations[:20]
-    for issue in top_recommendations:
+    total_count = len(recommendations)
+    page_recommendations = recommendations[cursor : cursor + limit]
+    next_cursor = cursor + len(page_recommendations) if cursor + len(page_recommendations) < total_count else None
+
+    for issue in page_recommendations:
         issue.pop("_raw_score", None)
         explanation_data = await generate_issue_match_explanation(issue, user_skills)
         issue["explanation"] = explanation_data["explanation"]
@@ -256,7 +287,10 @@ async def get_matched_issues(
     response_data: dict[str, Any] = {
         "username": validated_username,
         "skills": user_skills,
-        "recommendations": top_recommendations,
+        "recommendations": page_recommendations,
+        "total": total_count,
+        "next_cursor": next_cursor,
+        "limit": limit,
     }
     if program_config:
         response_data["program"] = program_config["id"]
@@ -323,3 +357,195 @@ async def explain_recommendation(payload: dict):
     if not issue:
         raise HTTPException(status_code=400, detail="Missing issue data")
     return await generate_issue_match_explanation(issue, user_skills)
+
+
+@router.post(
+    "/why-not",
+    summary="Explain why a GitHub issue or repository is excluded or where it ranks (Issue #518)",
+)
+async def why_not_recommended(payload: dict[str, Any]):
+    """Check a GitHub issue or repository URL against normal filters and scoring for a profile."""
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    raw_url = payload.get("url")
+    raw_skills = payload.get("skills")
+    username = payload.get("username")
+    program = payload.get("program")
+    language_filter = payload.get("language_filter")
+    label_filter = payload.get("label_filter")
+    exclude_stale = bool(payload.get("exclude_stale", False))
+    min_score = int(payload.get("min_score", 0) or 0)
+    limit = int(payload.get("limit", 20) or 20)
+    refresh = bool(payload.get("refresh", False))
+
+    user_skills: list[Any] = []
+    if isinstance(raw_skills, list):
+        user_skills = [s for s in raw_skills if s]
+    elif isinstance(username, str) and username.strip():
+        validated_username = validate_github_username(username)
+        cached_repos = cache.get(f"github:repos:{validated_username}")
+        if isinstance(cached_repos, list):
+            skill_data = analyze_skills(cached_repos)
+            max_count = max(
+                (s["repository_count"] for s in skill_data.get("skills", [])),
+                default=1,
+            )
+            user_skills = [
+                {
+                    "name": s["name"],
+                    "weight": s["repository_count"] / max_count,
+                }
+                for s in skill_data.get("skills", [])
+            ]
+
+    program_config: dict[str, Any] | None = None
+    if isinstance(program, str) and program.strip() and program.strip().lower() not in ("all", "none"):
+        program_config = get_program_by_id_or_name(program)
+        if not program_config:
+            raise HTTPException(status_code=400, detail=f"Invalid program: '{program}'.")
+
+    try:
+        return await check_why_not_recommended(
+            url=raw_url if isinstance(raw_url, str) else "",
+            user_skills=user_skills,
+            language_filter=language_filter if isinstance(language_filter, str) else None,
+            label_filter=label_filter if isinstance(label_filter, str) else None,
+            program_config=program_config,
+            exclude_stale=exclude_stale,
+            min_score=min_score,
+            limit=limit,
+            refresh=refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except GitHubRateLimitError:
+        raise
+
+
+@router.get(
+    "/users/{username}/repositories",
+    summary="Get recommended repositories ranked by skill overlap (Issue #399)",
+    description=(
+        "Retrieve welcoming, non-archived repositories ranked deterministically by overlap "
+        "with the developer's skills, including open good first issue counts, primary language, "
+        "and last activity. Reuses cached GitHub responses to stay within API rate limits."
+    ),
+)
+async def get_recommended_repositories(
+    username: str,
+    skills: list[str] | None = Query(default=None, description="Explicit skills to match against"),
+    limit: int = Query(default=10, ge=1, le=50, description="Maximum number of repositories to return"),
+    cursor: int = Query(default=0, ge=0, description="Offset cursor for pagination"),
+    refresh: bool = Query(default=False, description="Bypass cache and fetch fresh GitHub responses"),
+):
+    validated_username = validate_github_username(username)
+
+    explicit_skills: list[str] | None = None
+    if skills is not None:
+        explicit_skills = []
+        for s in skills:
+            parts = [p.strip() for p in s.split(",") if p.strip()]
+            for p in parts:
+                if not is_valid_skill(p):
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Invalid skill: '{p}'. Skills must be 1-50 alphanumeric characters or standard symbols (+, #, ., -, space).",
+                    )
+                if p not in explicit_skills:
+                    explicit_skills.append(p)
+
+    if explicit_skills is not None and len(explicit_skills) == 0:
+        return {
+            "username": validated_username,
+            "skills": [],
+            "repositories": [],
+            "total": 0,
+            "next_cursor": None,
+            "limit": limit,
+        }
+
+    repositories = await get_user_repositories(validated_username, refresh=refresh)
+    if repositories is None:
+        raise HTTPException(status_code=404, detail="GitHub user not found")
+
+    skill_data = analyze_skills(repositories)
+
+    if explicit_skills is not None:
+        user_skills = explicit_skills
+        repo_skill_map = {
+            skill["name"].lower(): skill["repository_count"] for skill in skill_data["skills"]
+        }
+        max_count = max(repo_skill_map.values(), default=1)
+        weighted_skills = [
+            {
+                "name": skill,
+                "weight": repo_skill_map.get(skill.lower(), max_count) / max_count,
+            }
+            for skill in user_skills
+        ]
+    else:
+        user_skills = [skill["name"] for skill in skill_data["skills"]]
+        max_count = max(
+            (skill["repository_count"] for skill in skill_data["skills"]),
+            default=1,
+        )
+        weighted_skills = [
+            {
+                "name": skill["name"],
+                "weight": skill["repository_count"] / max_count,
+            }
+            for skill in skill_data["skills"]
+        ]
+
+    if not user_skills:
+        return {
+            "username": validated_username,
+            "skills": [],
+            "repositories": [],
+            "total": 0,
+            "next_cursor": None,
+            "limit": limit,
+        }
+
+    found_issues: list[dict[str, Any]] = []
+    for skill in user_skills[:5]:
+        try:
+            result = await search_cached_issues(
+                language=skill,
+                label="good first issue",
+                per_page=10,
+                refresh=refresh,
+            )
+            found_issues.extend(result.get("issues", []))
+        except GitHubRateLimitError:
+            raise
+        except Exception:
+            continue
+
+    candidate_repo_names = [
+        iss.get("repository", "") for iss in found_issues if iss.get("repository")
+    ]
+    repo_metadata_map = await fetch_metadata_for_repositories(
+        candidate_repo_names,
+        refresh=refresh,
+    )
+
+    ranked_repos = rank_repositories(
+        issues=found_issues,
+        user_skills=weighted_skills,
+        repo_metadata_map=repo_metadata_map,
+    )
+
+    total_count = len(ranked_repos)
+    page_repos = ranked_repos[cursor : cursor + limit]
+    next_cursor = cursor + len(page_repos) if cursor + len(page_repos) < total_count else None
+
+    return {
+        "username": validated_username,
+        "skills": user_skills,
+        "repositories": page_repos,
+        "total": total_count,
+        "next_cursor": next_cursor,
+        "limit": limit,
+    }

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import IssueCard from "../components/IssueCard";
 import type { IssueRecommendation } from "../types/api";
 import { setCachedResponsiveness, determineResponsiveness } from "../utils/repoResponsiveness";
@@ -161,5 +161,60 @@ describe("IssueCard Component", () => {
     const friendlinessBadge = screen.getByTestId("friendliness-badge");
     expect(friendlinessBadge).toBeInTheDocument();
     expect(friendlinessBadge).toHaveTextContent("100 Very Welcoming");
+  });
+
+  it("renders View details button when onSelect is provided and calls it on click", () => {
+    const handleSelect = jest.fn();
+    render(<IssueCard issue={sampleIssue} onSelect={handleSelect} theme="dark" />);
+
+    const viewDetailsBtn = screen.getByTestId("view-details-button");
+    expect(viewDetailsBtn).toBeInTheDocument();
+    expect(viewDetailsBtn).toHaveTextContent("View details");
+
+    viewDetailsBtn.click();
+    expect(handleSelect).toHaveBeenCalledTimes(1);
+    expect(handleSelect).toHaveBeenCalledWith(sampleIssue);
+  });
+
+  it("renders Clarity badge for Clear, OK, and empty/Vague issue bodies with signal tooltip (#520)", () => {
+    const clearIssue: IssueRecommendation = {
+      ...sampleIssue,
+      body: [
+        "### Steps to reproduce",
+        "1. Open `frontend/components/IssueCard.tsx`.",
+        "### Expected behaviour",
+        "Render badge cleanly as noted in [contributing docs](https://example.org/docs/guide).",
+        "- [ ] Verify tooltip output",
+      ].join("\n"),
+    };
+
+    const { rerender } = render(<IssueCard issue={clearIssue} theme="dark" />);
+    const clarityBadge = screen.getByTestId("issue-clarity-badge");
+    const clarityTooltip = screen.getByTestId("issue-clarity-tooltip");
+
+    expect(clarityBadge).toHaveTextContent("Clarity: Clear");
+    expect(clarityBadge.getAttribute("title")).toContain("Steps to reproduce");
+    expect(clarityTooltip).toHaveAttribute("role", "tooltip");
+    expect(clarityTooltip).toHaveTextContent(/Checklists/i);
+    expect(clarityTooltip).toHaveTextContent(/Steps to reproduce/i);
+
+    const okIssue: IssueRecommendation = {
+      ...sampleIssue,
+      body:
+        "Please update frontend/components/IssueCard.tsx to improve badge contrast in light mode. " +
+        "Expected behaviour: maintain WCAG contrast ratio across themes.",
+    };
+    rerender(<IssueCard issue={okIssue} theme="light" />);
+    expect(screen.getByTestId("issue-clarity-badge")).toHaveTextContent("Clarity: OK");
+
+    const emptyBodyIssue: IssueRecommendation = {
+      ...sampleIssue,
+      body: undefined,
+    };
+    rerender(<IssueCard issue={emptyBodyIssue} theme="dark" />);
+    expect(screen.getByTestId("issue-clarity-badge")).toHaveTextContent("Clarity: Vague");
+    expect(screen.getByTestId("issue-clarity-tooltip")).toHaveTextContent(
+      /No clarity signals detected/i
+    );
   });
 });
