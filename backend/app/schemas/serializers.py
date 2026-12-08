@@ -43,7 +43,7 @@ class ErrorResponseSerializer(BaseModel):
 # Health Check Serializers
 # ---------------------------------------------------------
 class HealthResponseSerializer(BaseModel):
-    """Health check response serializer for GET /api/health and /api/health/."""
+    """Health check response serializer for GET /health, /api/health and /api/health/."""
 
     status: str = Field(
         default="healthy",
@@ -59,6 +59,11 @@ class HealthResponseSerializer(BaseModel):
         default="0.1.0",
         description="API semantic version",
         json_schema_extra={"example": "0.1.0"},
+    )
+    uptime: float = Field(
+        default=0.0,
+        description="Process uptime in seconds since startup",
+        json_schema_extra={"example": 15.42},
     )
 
 
@@ -329,6 +334,9 @@ class MatchedIssueRecommendationSerializer(BaseModel):
     score_method: str = Field(
         default="keyword-tfidf", description="Scoring methodology"
     )
+    clarity: dict[str, Any] | None = Field(
+        default=None, description="Deterministic issue body clarity signals (Issue #520)"
+    )
     ai_explanation: str | None = Field(
         default=None, description="Optional AI explanation"
     )
@@ -392,3 +400,54 @@ class IssueAnalysisResponseSerializer(BaseModel):
     explanation: str | None = Field(
         default=None, description="Comprehensive AI explanation"
     )
+
+
+# ---------------------------------------------------------
+# Repository Details Drawer Serializers (Issue #444)
+# ---------------------------------------------------------
+class RepositoryLanguageBreakdownSerializer(BaseModel):
+    """Language share entry for a repository."""
+
+    name: str = Field(..., description="Programming language name")
+    percentage: float = Field(..., ge=0.0, le=100.0, description="Percentage share of repository bytes")
+
+
+class RepositoryDetailsSerializer(BaseModel):
+    """Detailed cached metadata for a single GitHub repository."""
+
+    repository: str = Field(..., description="Full repository slug (owner/repo)")
+    owner: str = Field(..., description="Repository owner login")
+    name: str = Field(..., description="Repository name")
+    description: str | None = Field(default=None, description="Repository description")
+    url: str = Field(..., description="HTML URL to the repository on GitHub")
+    stars: int = Field(default=0, ge=0, description="Stargazers count")
+    forks: int = Field(default=0, ge=0, description="Forks count")
+    open_issues_count: int = Field(default=0, ge=0, description="Open issues count")
+    languages: list[str] = Field(default_factory=list, description="Main programming languages sorted by usage")
+    language_breakdown: list[RepositoryLanguageBreakdownSerializer] = Field(
+        default_factory=list, description="Language percentages breakdown"
+    )
+    last_commit_date: str | None = Field(default=None, description="ISO timestamp of the latest commit")
+    contributing_url: str | None = Field(
+        default=None, description="URL to the repository CONTRIBUTING guide when present"
+    )
+    default_branch: str | None = Field(default=None, description="Default branch name")
+    license: str | None = Field(default=None, description="SPDX or human-readable license name")
+    topics: list[str] = Field(default_factory=list, description="Repository topics")
+    cached: bool = Field(default=False, description="Whether the response was served from cache")
+
+# Optional GitHub OAuth Session Serializers (Issue #437)
+# ---------------------------------------------------------
+class AuthSessionSerializer(BaseModel):
+    """Public session status response (never exposes OAuth access tokens)."""
+
+    authenticated: bool = Field(..., description="Whether the user has an active OAuth session")
+    username: str | None = Field(default=None, description="Signed-in GitHub login, if authenticated")
+    avatar_url: str | None = Field(default=None, description="Signed-in user avatar URL, if authenticated")
+
+
+class AuthLogoutSerializer(BaseModel):
+    """Sign-out confirmation response."""
+
+    authenticated: bool = Field(default=False, description="Always false after sign-out")
+    signed_out: bool = Field(default=True, description="Whether the session was terminated")

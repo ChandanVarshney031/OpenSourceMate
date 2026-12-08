@@ -2,10 +2,109 @@ import math
 import re
 from collections import Counter
 from datetime import UTC, datetime
+from typing import Any
 
 SCORE_METHOD = "keyword-tfidf"
 MAX_TEXT_POINTS = 30
 MAX_EMBEDDING_POINTS = 25
+MIN_CLARITY_BODY_LENGTH = 120
+MAX_CLARITY_BONUS = 4
+
+_CLARITY_CHECKLIST_RE = re.compile(r"(?m)^\s*(?:[-*+]|\d+\.)\s+\[[ xX]\]")
+_CLARITY_STEPS_RE = re.compile(
+    r"(?i)\b(?:steps?\s+to\s+reproduce|how\s+to\s+reproduce|reproduction\s+steps?|repro\s+steps?|to\s+reproduce)\b"
+)
+_CLARITY_EXPECTED_RE = re.compile(
+    r"(?i)\b(?:expected\s+beha(?:viou?r|vior)|expected\s+(?:output|result|outcome)|acceptance\s+criteria)\b"
+)
+_CLARITY_CODE_FENCE_RE = re.compile(r"```[\s\S]*?```")
+_CLARITY_INLINE_CODE_RE = re.compile(r"`[^`\n]{2,}`")
+_CLARITY_FILE_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9:/])(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,8}\b"
+    r"|\b[A-Za-z0-9_-]+\.(?:py|ts|tsx|js|jsx|rs|go|java|rb|md|json|yml|yaml|css|scss|html|sql|sh)\b"
+)
+_CLARITY_MD_LINK_RE = re.compile(r"\[[^\]]+\]\((?:https?://|/|#|\.)[^)]+\)")
+_CLARITY_DOC_URL_RE = re.compile(
+    r"https?://\S*(?:docs|documentation|readme|contributing|wiki|guide|manual|mdn|react\.dev|fastapi|nextjs|python\.org)\S*",
+    re.IGNORECASE,
+)
+_CLARITY_DOC_PATH_RE = re.compile(
+    r"\b(?:README\.md|CONTRIBUTING\.md|docs/[A-Za-z0-9_./-]+)\b",
+    re.IGNORECASE,
+)
+
+
+def evaluate_issue_clarity(body: str | None) -> dict[str, Any]:
+    """Deterministically evaluate issue body clarity for beginner-friendly ranking.
+
+    No AI or external network service is called. Checks six structured signals:
+    checklists, steps to reproduce, expected behaviour, file paths or code blocks,
+    links to relevant docs, and minimum body length (120 characters).
+
+    Classification thresholds:
+    - Clear: >= 4 signals -> +4 ranking bonus (capped at MAX_CLARITY_BONUS = 4)
+    - OK:    2-3 signals -> +2 ranking bonus
+    - Vague: 0-1 signals (including empty bodies) -> 0 ranking bonus
+    """
+    text = body.strip() if isinstance(body, str) else ""
+    if not text:
+        return {
+            "label": "Vague",
+            "score": 0,
+            "max_score": 6,
+            "signals": [],
+            "ranking_bonus": 0,
+            "summary": "No clarity signals detected (empty or brief description).",
+        }
+
+    signals: list[str] = []
+    if _CLARITY_CHECKLIST_RE.search(text):
+        signals.append("Checklists")
+    if _CLARITY_STEPS_RE.search(text):
+        signals.append("Steps to reproduce")
+    if _CLARITY_EXPECTED_RE.search(text):
+        signals.append("Expected behaviour")
+    if (
+        _CLARITY_CODE_FENCE_RE.search(text)
+        or _CLARITY_INLINE_CODE_RE.search(text)
+        or _CLARITY_FILE_PATH_RE.search(text)
+    ):
+        signals.append("File paths or code blocks")
+    if (
+        _CLARITY_MD_LINK_RE.search(text)
+        or _CLARITY_DOC_URL_RE.search(text)
+        or _CLARITY_DOC_PATH_RE.search(text)
+    ):
+        signals.append("Links to relevant docs")
+    if len(text) >= MIN_CLARITY_BODY_LENGTH:
+        signals.append("Minimum body length")
+
+    signal_count = len(signals)
+    if signal_count >= 4:
+        label = "Clear"
+        raw_bonus = 4
+    elif signal_count >= 2:
+        label = "OK"
+        raw_bonus = 2
+    else:
+        label = "Vague"
+        raw_bonus = 0
+
+    ranking_bonus = min(raw_bonus, MAX_CLARITY_BONUS)
+    summary = (
+        f"{label} ({signal_count}/6 signals: {', '.join(signals)})"
+        if signals
+        else "No clarity signals detected (empty or brief description)."
+    )
+
+    return {
+        "label": label,
+        "score": signal_count,
+        "max_score": 6,
+        "signals": signals,
+        "ranking_bonus": ranking_bonus,
+        "summary": summary,
+    }
 
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9+#.\-]*")
 
@@ -235,6 +334,18 @@ def calculate_issue_score(
         score += 10
         reasons.append("The issue has a manageable discussion size.")
 
+    # -----------------------------------
+    # 6. Issue body clarity (capped beginner-friendly factor)
+    # -----------------------------------
+
+    clarity = evaluate_issue_clarity(issue.get("body"))
+    clarity_bonus = min(clarity["ranking_bonus"], MAX_CLARITY_BONUS)
+    if clarity_bonus > 0:
+        score += clarity_bonus
+        reasons.append(
+            f"Issue description clarity rated {clarity['label']} (+{clarity_bonus} clarity bonus)."
+        )
+
     # Keep the uncapped value so results that both reach 100 can still be ordered.
     raw_score = score
 
@@ -246,6 +357,7 @@ def calculate_issue_score(
     return {
         "score": score,
         "freshness": freshness,
+        "clarity": clarity,
         "raw_score": raw_score,
         "matched_skills": sorted(matched_skills),
         "score_method": (

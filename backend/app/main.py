@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import time
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -38,6 +39,12 @@ from app.services.github_service import (
     cache,
     close_client,
     get_github_diagnostics,
+)
+from app.services.session_service import (
+    SESSION_COOKIE_NAME,
+    reset_current_user_token,
+    session_store,
+    set_current_user_token,
 )
 from app.utils.logging import setup_structured_logging
 
@@ -132,6 +139,18 @@ app.add_middleware(
 # Added last so it is the outermost middleware and also covers 429 and CORS responses
 if settings.security_headers_enabled:
     app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+
+
+@app.middleware("http")
+async def oauth_session_context_middleware(request: Request, call_next):
+    """Bind the signed-in user's server-side OAuth token to the request context."""
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    session = session_store.get_session(session_id)
+    ctx_token = set_current_user_token(session.access_token if session else None)
+    try:
+        return await call_next(request)
+    finally:
+        reset_current_user_token(ctx_token)
 
 
 def format_error_content(
@@ -261,6 +280,18 @@ async def github_upstream_handler(request: Request, exc: GitHubUpstreamError):
     )
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content=format_error_content(
+            code="INTERNAL_SERVER_ERROR",
+            message="An unexpected server error occurred. Please try again later.",
+            details=str(exc) if getattr(settings, "debug", False) else None,
+        ),
+    )
+
+
 # ---------------------------------------------------------
 # Health Endpoints
 # ---------------------------------------------------------
@@ -325,6 +356,14 @@ async def api_version_directory():
     }
 
 
+APP_START_TIME: float = time.time()
+
+
+def get_uptime_seconds() -> float:
+    """Calculate backend uptime in seconds since application startup."""
+    return round(time.time() - APP_START_TIME, 2)
+
+
 @app.get(
     "/health",
     response_model=HealthResponseSerializer,
@@ -356,11 +395,12 @@ async def api_version_directory():
     include_in_schema=False,
 )
 async def health_check():
-    """Health check endpoint returning service status, name and version."""
+    """Health check endpoint returning service status, name, version, and uptime."""
     return {
         "status": "healthy",
         "service": "OpenSourceMate API",
         "version": "0.1.0",
+        "uptime": get_uptime_seconds(),
     }
 
 
@@ -484,19 +524,19 @@ async def get_metrics():
 # Routers (Dual-mounted: /api/ and /api/v1/ for compatibility)
 # ---------------------------------------------------------
 # v1 Prefix Routers
+app.include_router(auth_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(github_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(issues_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(ai_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(matching_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(friendliness_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(text_skills_router, prefix="/api/v1", include_in_schema=True)
-app.include_router(auth_router, prefix="/api/v1", include_in_schema=True)
 
 # Legacy /api/ Routers (Backward Compatibility)
+app.include_router(auth_router, prefix="/api", include_in_schema=False)
 app.include_router(github_router, prefix="/api", include_in_schema=False)
 app.include_router(issues_router, prefix="/api", include_in_schema=False)
 app.include_router(ai_router, prefix="/api", include_in_schema=False)
 app.include_router(matching_router, prefix="/api", include_in_schema=False)
 app.include_router(friendliness_router, prefix="/api", include_in_schema=False)
 app.include_router(text_skills_router, prefix="/api", include_in_schema=False)
-app.include_router(auth_router, prefix="/api", include_in_schema=False)
