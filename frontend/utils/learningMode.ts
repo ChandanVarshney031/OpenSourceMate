@@ -1,5 +1,8 @@
 import type { IssueRecommendation } from "../types/api";
 import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
+import { resolveIssueClarity } from "./issueClarity";
+
+export const MAX_LEARNING_CLARITY_BONUS = 2;
 
 export interface LearningScoreResult {
   score: number;
@@ -117,9 +120,15 @@ export function calculateLearningScore(
     baseScore = 75;
   }
 
-  // Micro bonus for deterministic tie-breaking based on original match confidence
-  const tieBreaker = Math.min(4, Math.floor(originalScore % 5));
-  const finalScore = Math.min(99, baseScore + tieBreaker);
+  // Micro bonus for deterministic tie-breaking: minor capped clarity factor (+0..2)
+  // combined with original match confidence while keeping difficulty bands intact.
+  const clarity = resolveIssueClarity(issue);
+  const clarityBonus = Math.min(
+    MAX_LEARNING_CLARITY_BONUS,
+    clarity.label === "Clear" ? 2 : clarity.label === "OK" ? 1 : 0
+  );
+  const tieBreaker = Math.min(2, Math.floor(originalScore % 3));
+  const finalScore = Math.min(99, baseScore + tieBreaker + clarityBonus);
 
   const explanation =
     difficulty === "Beginner"

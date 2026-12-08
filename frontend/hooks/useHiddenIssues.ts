@@ -17,9 +17,7 @@ export interface HiddenIssuesStorageSchema {
 
 /** Repository plus issue ID avoids collisions between different repositories. */
 export function hiddenIssueId(issue: IssueRecommendation): string {
-  return issue.id != null
-    ? `${issue.repository}#${issue.id}`
-    : `${issue.url}#${issue.title}`;
+  return issue.id != null ? `${issue.repository}#${issue.id}` : `${issue.url}#${issue.title}`;
 }
 
 /**
