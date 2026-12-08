@@ -17,6 +17,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Architecture and ADRs",
       items: [
+        "ARCHITECTURE",
         {
           type: "category",
           label: "Architecture Decision Records",
@@ -99,6 +100,7 @@ const sidebars: SidebarsConfig = {
       label: "Backend",
       items: [
         "backend-env-settings",
+        "caching",
         "backend-github-session-resilience",
         "backend-mypy-type-checking",
         "github-repository-pagination",
@@ -113,6 +115,7 @@ const sidebars: SidebarsConfig = {
       label: "Operations and Deployment",
       items: [
         "auto-labeler",
+        "load-testing",
         "mock-api",
         "storybook-setup",
         "smoke-test",
@@ -133,6 +136,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Contributing",
       items: [
+        "TRIAGE",
         "contributor-friendliness-check",
         "copywriting-guidelines",
         "external-merged-prs",

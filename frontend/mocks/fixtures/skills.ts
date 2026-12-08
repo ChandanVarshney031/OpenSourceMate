@@ -149,6 +149,11 @@ export const MOCK_SKILLS: Record<string, UserSkillsResponse> = {
     "newbie-contributor",
     MOCK_REPOSITORIES["newbie-contributor"] ?? []
   ),
+  empty: buildSkillsFromRepositories("empty", MOCK_REPOSITORIES.empty ?? []),
+  "empty-results": buildSkillsFromRepositories(
+    "empty-results",
+    MOCK_REPOSITORIES["empty-results"] ?? []
+  ),
   "forks-only-dev": buildSkillsFromRepositories(
     "forks-only-dev",
     MOCK_REPOSITORIES["forks-only-dev"] ?? []

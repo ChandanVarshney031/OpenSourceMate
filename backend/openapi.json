@@ -1,0 +1,2651 @@
+{
+  "components": {
+    "schemas": {
+      "ApiEndpointInfoSerializer": {
+        "properties": {
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "resources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prefix",
+          "status",
+          "is_default",
+          "resources"
+        ],
+        "title": "ApiEndpointInfoSerializer",
+        "type": "object"
+      },
+      "ApiVersionOverviewSerializer": {
+        "properties": {
+          "available_versions": {
+            "items": {
+              "$ref": "#/components/schemas/ApiEndpointInfoSerializer"
+            },
+            "title": "Available Versions",
+            "type": "array"
+          },
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "documentation": {
+            "$ref": "#/components/schemas/OpenApiMetadataSerializer"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "current_version",
+          "available_versions",
+          "documentation"
+        ],
+        "title": "ApiVersionOverviewSerializer",
+        "type": "object"
+      },
+      "AuthSessionSerializer": {
+        "properties": {
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "authenticated"
+        ],
+        "title": "AuthSessionSerializer",
+        "type": "object"
+      },
+      "ErrorDetailSerializer": {
+        "properties": {
+          "code": {
+            "description": "Unique machine-readable error code",
+            "type": "string"
+          },
+          "details": {
+            "description": "Optional diagnostic details or validation error list"
+          },
+          "message": {
+            "description": "Human-readable error description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetailSerializer",
+        "type": "object"
+      },
+      "ErrorResponseSerializer": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            ],
+            "description": "Legacy error message or list of request validation errors"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetailSerializer"
+          },
+          "reset_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "ErrorResponseSerializer",
+        "type": "object"
+      },
+      "ExtendedGitHubUserProfileSerializer": {
+        "properties": {
+          "avatar_url": {
+            "description": "URL to avatar image",
+            "type": "string"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blog": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "followers": {
+            "description": "Follower count",
+            "type": "integer"
+          },
+          "following": {
+            "description": "Following count",
+            "type": "integer"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_url": {
+            "description": "Public GitHub profile URL",
+            "type": "string"
+          },
+          "public_gists": {
+            "default": 0,
+            "description": "Public gist count",
+            "type": "integer"
+          },
+          "public_repositories": {
+            "description": "Number of public repositories",
+            "type": "integer"
+          },
+          "twitter_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "description": "GitHub handle/login",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "avatar_url",
+          "public_repositories",
+          "followers",
+          "following",
+          "profile_url"
+        ],
+        "title": "ExtendedGitHubUserProfileSerializer",
+        "type": "object"
+      },
+      "ExtractedSkillItem": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "occurrences": {
+            "type": "integer"
+          },
+          "skill": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "occurrences",
+          "confidence",
+          "category"
+        ],
+        "title": "ExtractedSkillItem",
+        "type": "object"
+      },
+      "HealthDiagnosticsSerializer": {
+        "properties": {
+          "cache": {
+            "additionalProperties": true,
+            "description": "In-memory cache metrics",
+            "type": "object"
+          },
+          "github": {
+            "additionalProperties": true,
+            "description": "GitHub API connectivity and rate limit stats",
+            "type": "object"
+          },
+          "service": {
+            "default": "OpenSourceMate API",
+            "type": "string"
+          },
+          "status": {
+            "description": "Overall health status",
+            "type": "string"
+          },
+          "version": {
+            "default": "0.1.0",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "github",
+          "cache"
+        ],
+        "title": "HealthDiagnosticsSerializer",
+        "type": "object"
+      },
+      "HealthResponseSerializer": {
+        "properties": {
+          "service": {
+            "default": "OpenSourceMate API",
+            "description": "Service identifier",
+            "type": "string"
+          },
+          "status": {
+            "default": "healthy",
+            "description": "Current service health status",
+            "type": "string"
+          },
+          "version": {
+            "default": "0.1.0",
+            "description": "API semantic version",
+            "type": "string"
+          }
+        },
+        "title": "HealthResponseSerializer",
+        "type": "object"
+      },
+      "IssueAnalysisRequestSerializer": {
+        "properties": {
+          "issue": {
+            "additionalProperties": true,
+            "description": "Raw or parsed GitHub issue dictionary",
+            "type": "object"
+          },
+          "user_skills": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "issue"
+        ],
+        "title": "IssueAnalysisRequestSerializer",
+        "type": "object"
+      },
+      "IssueSearchResponseSerializer": {
+        "properties": {
+          "issues": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_count": {
+            "description": "Total count of matching issues",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_count"
+        ],
+        "title": "IssueSearchResponseSerializer",
+        "type": "object"
+      },
+      "OpenApiMetadataSerializer": {
+        "properties": {
+          "docs_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "openapi_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "redoc_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "version",
+          "enabled",
+          "docs_url",
+          "redoc_url",
+          "openapi_url",
+          "tags"
+        ],
+        "title": "OpenApiMetadataSerializer",
+        "type": "object"
+      },
+      "PastedTextAnalysisRequest": {
+        "properties": {
+          "text": {
+            "maxLength": 10000,
+            "minLength": 5,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PastedTextAnalysisRequest",
+        "type": "object"
+      },
+      "PastedTextAnalysisResponse": {
+        "properties": {
+          "categories": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "character_count": {
+            "type": "integer"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/ExtractedSkillItem"
+            },
+            "type": "array"
+          },
+          "total_extracted": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skills",
+          "total_extracted",
+          "character_count",
+          "categories"
+        ],
+        "title": "PastedTextAnalysisResponse",
+        "type": "object"
+      },
+      "ReadinessResponseSerializer": {
+        "properties": {
+          "details": {
+            "description": "Optional diagnostic or error details"
+          },
+          "github_reachable": {
+            "description": "Whether upstream GitHub API is reachable within short timeout",
+            "type": "boolean"
+          },
+          "service": {
+            "default": "OpenSourceMate API",
+            "type": "string"
+          },
+          "status": {
+            "description": "Current service readiness status: ready or not_ready",
+            "type": "string"
+          },
+          "version": {
+            "default": "0.1.0",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "github_reachable"
+        ],
+        "title": "ReadinessResponseSerializer",
+        "type": "object"
+      },
+      "RepositoryDetailsSerializer": {
+        "properties": {
+          "cached": {
+            "default": false,
+            "type": "boolean"
+          },
+          "contributing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forks": {
+            "default": 0,
+            "type": "integer"
+          },
+          "language_breakdown": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryLanguageBreakdownSerializer"
+            },
+            "type": "array"
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "last_commit_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "description": "Repository name",
+            "type": "string"
+          },
+          "open_issues_count": {
+            "default": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "Repository owner login",
+            "type": "string"
+          },
+          "repository": {
+            "description": "Full repository slug (owner/repo)",
+            "type": "string"
+          },
+          "stars": {
+            "default": 0,
+            "type": "integer"
+          },
+          "topics": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "url": {
+            "description": "HTML URL to the repository on GitHub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "owner",
+          "name",
+          "url"
+        ],
+        "title": "RepositoryDetailsSerializer",
+        "type": "object"
+      },
+      "RepositoryItemSerializer": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forks": {
+            "default": 0,
+            "type": "integer"
+          },
+          "is_fork": {
+            "default": false,
+            "type": "boolean"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "description": "Repository name",
+            "type": "string"
+          },
+          "stars": {
+            "default": 0,
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "description": "HTML URL to repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "RepositoryItemSerializer",
+        "type": "object"
+      },
+      "RepositoryLanguageBreakdownSerializer": {
+        "properties": {
+          "name": {
+            "description": "Programming language name",
+            "type": "string"
+          },
+          "percentage": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "percentage"
+        ],
+        "title": "RepositoryLanguageBreakdownSerializer",
+        "type": "object"
+      },
+      "RepositoryListSerializer": {
+        "properties": {
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_more": {
+            "default": false,
+            "type": "boolean"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryItemSerializer"
+            },
+            "type": "array"
+          },
+          "repository_count": {
+            "description": "Total repository count returned",
+            "type": "integer"
+          },
+          "total_pages_fetched": {
+            "default": 1,
+            "type": "integer"
+          },
+          "username": {
+            "description": "Target GitHub username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "repository_count"
+        ],
+        "title": "RepositoryListSerializer",
+        "type": "object"
+      },
+      "SkillEvidenceRepository": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "description": "Repository full name or name",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SkillEvidenceRepository",
+        "type": "object"
+      },
+      "SkillItemSerializer": {
+        "properties": {
+          "evidence": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidenceRepository"
+            },
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "description": "Skill / technology name",
+            "type": "string"
+          },
+          "percentage": {
+            "description": "Skill percentage weight",
+            "type": "number"
+          },
+          "proficiency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proficiency_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proficiency_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_count": {
+            "description": "Number of repositories using this skill",
+            "type": "integer"
+          },
+          "subskills": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "repository_count",
+          "percentage"
+        ],
+        "title": "SkillItemSerializer",
+        "type": "object"
+      },
+      "TopRepositoriesResponseSerializer": {
+        "properties": {
+          "exclude_forks": {
+            "default": true,
+            "type": "boolean"
+          },
+          "most_recent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryItemSerializer"
+            },
+            "type": "array"
+          },
+          "top_by_stars": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryItemSerializer"
+            },
+            "type": "array"
+          },
+          "username": {
+            "description": "GitHub username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "TopRepositoriesResponseSerializer",
+        "type": "object"
+      },
+      "UserSkillsSerializer": {
+        "properties": {
+          "analyzed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skills": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkillItemSerializer"
+            },
+            "type": "array"
+          },
+          "total_repositories_analyzed": {
+            "description": "Total count of analyzed repositories",
+            "type": "integer"
+          },
+          "username": {
+            "description": "GitHub username analyzed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "total_repositories_analyzed"
+        ],
+        "title": "UserSkillsSerializer",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "OpenAPI schema exported from OpenSourceMate FastAPI routes and Pydantic serializers.",
+    "title": "OpenSourceMate API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiVersionOverviewSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "API discovery and version overview"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Health check"
+      }
+    },
+    "/api/health/diagnostics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDiagnosticsSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Health diagnostics"
+      }
+    },
+    "/api/metrics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Application metrics (api)"
+      }
+    },
+    "/api/programs": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "List contributor programs"
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Readiness check (api)"
+      }
+    },
+    "/api/v1": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiVersionOverviewSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "API v1 discovery and endpoint directory"
+      }
+    },
+    "/api/v1/ai/analyze-issue": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueAnalysisRequestSerializer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "AI-powered issue suitability analysis"
+      }
+    },
+    "/api/v1/auth/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "osm_oauth_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "GitHub OAuth callback handler"
+      }
+    },
+    "/api/v1/auth/github/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "GitHub OAuth callback handler (compatibility route)"
+      }
+    },
+    "/api/v1/auth/github/login": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Initiate GitHub OAuth sign-in (compatibility route)"
+      }
+    },
+    "/api/v1/auth/login": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Initiate GitHub OAuth sign-in"
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Sign out and clear session cookie"
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get current signed-in user status"
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get Auth Session"
+      }
+    },
+    "/api/v1/github/repos/{owner}/{repo}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryDetailsSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get cached repository details (Issue #444)"
+      }
+    },
+    "/api/v1/github/users/autocomplete": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Autocomplete GitHub usernames with rate-limit protection (Issue #346)"
+      }
+    },
+    "/api/v1/github/users/{username}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtendedGitHubUserProfileSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get GitHub user profile"
+      }
+    },
+    "/api/v1/github/users/{username}/external-prs": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get merged PR history for other repositories (Issue #192)"
+      }
+    },
+    "/api/v1/github/users/{username}/repositories": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryListSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get GitHub user repositories"
+      }
+    },
+    "/api/v1/github/users/{username}/skills": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_forks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ignore_noise",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_related",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_proficiency",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSkillsSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Analyze GitHub user technical skills"
+      }
+    },
+    "/api/v1/github/users/{username}/starred-interests": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get user interest signals from starred repositories (Issue #344)"
+      }
+    },
+    "/api/v1/github/users/{username}/top-repositories": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_forks",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopRepositoriesResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get top 5 starred and 5 most recent repositories (Issue #85)"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Health check (v1)"
+      }
+    },
+    "/api/v1/health/diagnostics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDiagnosticsSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Health diagnostics (v1)"
+      }
+    },
+    "/api/v1/issues/search": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueSearchResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Search good first issues on GitHub"
+      }
+    },
+    "/api/v1/matching/explain": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Explain Recommendation"
+      }
+    },
+    "/api/v1/matching/programs": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "List supported contributor programs (NSoC, Hacktoberfest, etc.)"
+      }
+    },
+    "/api/v1/matching/users/{username}/feed.atom": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skills",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "program",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get Matched Issues Feed"
+      }
+    },
+    "/api/v1/matching/users/{username}/issues": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_stale",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skills",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "program",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "description": "Maximum recommendations from the same repository (diversity cap)",
+            "in": "query",
+            "name": "max_per_repo",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "description": "Maximum recommendations from the same repository (diversity cap)",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get personalized issue recommendations (Issue #481)"
+      }
+    },
+    "/api/v1/matching/users/{username}/repositories": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skills",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Get recommended repositories ranked by skill overlap (Issue #399)"
+      }
+    },
+    "/api/v1/matching/why-not": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Explain why a GitHub issue or repository is excluded or where it ranks (Issue #518)"
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Application metrics (v1)"
+      }
+    },
+    "/api/v1/programs": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "List contributor programs (v1)"
+      }
+    },
+    "/api/v1/ready": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Readiness check (v1)"
+      }
+    },
+    "/api/v1/repositories/friendliness": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Evaluate repository contributor-friendliness checklist"
+      }
+    },
+    "/api/v1/skills/analyze-text": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedTextAnalysisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastedTextAnalysisResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Analyze skills from pasted text or resume"
+      }
+    },
+    "/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Liveness check (root)"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Application and upstream service metrics (Issue #452)"
+      }
+    },
+    "/ready": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Readiness check (root)"
+      }
+    }
+  }
+}
