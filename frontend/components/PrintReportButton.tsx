@@ -6,6 +6,7 @@ export interface PrintReportButtonProps {
   className?: string;
   reportTitle?: string;
   targetSelector?: string;
+  theme?: "dark" | "light";
   onBeforePrint?: () => void;
   onAfterPrint?: () => void;
 }
@@ -20,10 +21,12 @@ export default function PrintReportButton({
   className = "",
   reportTitle = "OpenSourceMate Analysis Report",
   targetSelector,
+  theme,
   onBeforePrint,
   onAfterPrint,
 }: PrintReportButtonProps) {
   const [isPrinting, setIsPrinting] = useState(false);
+  const isDark = theme !== "light";
 
   const handlePrint = () => {
     setIsPrinting(true);
@@ -57,10 +60,11 @@ export default function PrintReportButton({
       disabled={isPrinting}
       aria-label="Print or save analysis results as PDF"
       title="Print or export as PDF"
-      className={`no-print inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors
-        focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2
-        border-slate-700/60 bg-slate-800/40 text-slate-300 hover:text-white hover:bg-slate-700/60
-        ${className}`}
+      className={`no-print inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+        isDark
+          ? "border-white/15 bg-white/5 text-gray-200 hover:bg-white/10"
+          : "border-gray-300 bg-white text-gray-800 hover:bg-gray-100"
+      } ${className}`}
     >
       <svg
         aria-hidden="true"

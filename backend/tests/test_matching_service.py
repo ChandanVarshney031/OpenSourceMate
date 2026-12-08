@@ -2,8 +2,10 @@ import unittest
 from datetime import UTC, datetime, timedelta
 
 from app.services.matching_service import (
+    MAX_CLARITY_BONUS,
     calculate_issue_score,
     categorize_issue_freshness,
+    evaluate_issue_clarity,
 )
 
 
@@ -226,3 +228,77 @@ class TestTextMatching(unittest.TestCase):
 
         self.assertLessEqual(result["score"], 100)
         self.assertGreaterEqual(result["raw_score"], result["score"])
+
+
+class TestIssueClarity(unittest.TestCase):
+    def test_empty_and_whitespace_bodies_classify_as_vague(self):
+        for body in (None, "", "   \n\t "):
+            clarity = evaluate_issue_clarity(body)
+            self.assertEqual(clarity["label"], "Vague")
+            self.assertEqual(clarity["score"], 0)
+            self.assertEqual(clarity["signals"], [])
+            self.assertEqual(clarity["ranking_bonus"], 0)
+
+    def test_vague_one_liner_classifies_as_vague(self):
+        clarity = evaluate_issue_clarity("Fix broken button on settings page")
+        self.assertEqual(clarity["label"], "Vague")
+        self.assertEqual(clarity["ranking_bonus"], 0)
+
+    def test_ok_issue_with_two_or_three_signals(self):
+        body = (
+            "When submitting the form with an empty field in frontend/components/ProfileCard.tsx, "
+            "the state resets unexpectedly. Expected behaviour: keep the draft input value intact."
+        )
+        clarity = evaluate_issue_clarity(body)
+        self.assertEqual(clarity["label"], "OK")
+        self.assertIn("Expected behaviour", clarity["signals"])
+        self.assertIn("File paths or code blocks", clarity["signals"])
+        self.assertIn("Minimum body length", clarity["signals"])
+        self.assertEqual(clarity["ranking_bonus"], 2)
+
+    def test_clear_issue_detects_all_six_signals_and_caps_bonus(self):
+        body = (
+            "### Steps to reproduce\n"
+            "1. Open `backend/app/services/matching_service.py`.\n"
+            "2. Call `calculate_issue_score` with empty comments.\n\n"
+            "### Expected behaviour\n"
+            "The scorer should include deterministic clarity signals as described in "
+            "[contributing docs](https://example.org/docs/contributing).\n\n"
+            "### Checklist\n"
+            "- [ ] Add clarity classifier\n"
+            "- [x] Document ranking cap\n"
+        )
+        clarity = evaluate_issue_clarity(body)
+        self.assertEqual(clarity["label"], "Clear")
+        self.assertEqual(clarity["score"], 6)
+        self.assertEqual(
+            clarity["signals"],
+            [
+                "Checklists",
+                "Steps to reproduce",
+                "Expected behaviour",
+                "File paths or code blocks",
+                "Links to relevant docs",
+                "Minimum body length",
+            ],
+        )
+        self.assertEqual(clarity["ranking_bonus"], MAX_CLARITY_BONUS)
+        self.assertLessEqual(clarity["ranking_bonus"], MAX_CLARITY_BONUS)
+
+    def test_clarity_gives_minor_capped_boost_in_ranking(self):
+        clear_body = (
+            "### Steps to reproduce\n"
+            "Run the helper in `app/main.py` and observe the output.\n\n"
+            "Expected behaviour: handle missing payloads gracefully per docs/README.md.\n"
+            "- [ ] Add unit tests for edge case\n"
+        )
+        clear_issue = _issue("Improve handler", body=clear_body, language="Python")
+        vague_issue = _issue("Improve handler", body="Please fix", language="Python")
+
+        clear_score = calculate_issue_score(clear_issue, ["Python"])
+        vague_score = calculate_issue_score(vague_issue, ["Python"])
+
+        diff = clear_score["raw_score"] - vague_score["raw_score"]
+        self.assertEqual(diff, MAX_CLARITY_BONUS)
+        self.assertEqual(clear_score["clarity"]["label"], "Clear")
+        self.assertEqual(vague_score["clarity"]["label"], "Vague")

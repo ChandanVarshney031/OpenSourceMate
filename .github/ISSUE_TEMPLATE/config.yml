@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Q&A — Ask a Question"
+    url: https://github.com/Muskankr/OpenSourceMate/discussions/categories/q-and-a
+    about: Need help with local setup, troubleshooting errors, or understanding OpenSourceMate? Ask in GitHub Discussions instead of opening an issue.
+  - name: "Ideas — Brainstorm & Discuss"
+    url: https://github.com/Muskankr/OpenSourceMate/discussions/categories/ideas
+    about: Have a rough idea or want early feedback before opening a formal feature request or RFC? Start an Ideas discussion.
+  - name: "Show and Tell — Share Wins & Demos"
+    url: https://github.com/Muskankr/OpenSourceMate/discussions/categories/show-and-tell
+    about: Share merged PRs, demos, or open-source milestones with the community.
+  - name: "Security Vulnerability"
+    url: https://github.com/Muskankr/OpenSourceMate/security/advisories/new
+    about: Do NOT open public issues for security vulnerabilities. Report them privately via GitHub Security Advisories.
