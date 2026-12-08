@@ -19,9 +19,12 @@ Backend dependencies are organized into three clear tiers:
 - **`backend/requirements/dev.txt`**: Developer experience, test automation, linting, and type checking (`pytest`, `ruff`, `mypy`, `pytest-cov`, `pre-commit`).
 - **`backend/requirements/ml.txt`**: Optional heavy machine learning & deep semantic matching packages (`torch`, `sentence-transformers`, `scikit-learn`, `transformers`). Only loaded when semantic vector matching flags are activated (`OSM_USE_EMBEDDINGS=true`).
 
-### 3. Pinned Versions & Security Boundary Auditing
+### 3. Pinned Versions, Action SHA Pinning & Security Boundary Auditing
 - Production packages pin exact patch or minor releases to guarantee deterministic reproducible builds and prevent supply chain breaking changes.
-- Automated vulnerability scanning is run in CI via `pip-audit` / `safety` and `npm audit`.
+- All GitHub Actions across `.github/workflows/` are pinned to immutable 40-character commit SHAs (with inline version comments) to eliminate tag-mutability risks.
+- Dependabot (`.github/dependabot.yml`) generates weekly grouped update PRs for minor and patch versions across npm, pip, and github-actions ecosystems, capped at 5 open PRs.
+- Automated vulnerability scanning runs in CI via `pip-audit`, Bandit, CodeQL, and `npm audit`.
+- Licence compliance (`license-checker`, `pip-licenses`, deny list, and exception tracking) and CycloneDX SBOM generation run in [`.github/workflows/security.yml`](../.github/workflows/security.yml) and are documented in [Security Scanning](security-scanning.md).
 - Dependabot provides security alerts for known CVE vulnerabilities.
 
 ---

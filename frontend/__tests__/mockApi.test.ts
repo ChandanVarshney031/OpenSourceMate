@@ -3,10 +3,12 @@ import {
   fetchUserProfile,
   fetchUserSkills,
   fetchMatchedIssues,
+  fetchRecommendedRepositories,
+  fetchAuthStatus,
   checkApiHealth,
   ApiClientError,
 } from "../utils/apiClient";
-import { enableMockApi, disableMockApi } from "../mocks/mockClient";
+import { enableMockApi, disableMockApi, isMockApiEnabled } from "../mocks/mockClient";
 
 describe("Mock API Infrastructure", () => {
   describe("handleMockApiRequest handler directly", () => {
@@ -85,9 +87,92 @@ describe("Mock API Infrastructure", () => {
       expect(res?.status).toBe(500);
     });
 
+    it("handles empty and no-issues state fixtures", () => {
+      const emptyProfile = handleMockApiRequest("/api/github/users/empty");
+      expect(emptyProfile?.status).toBe(200);
+
+      const emptySkills = handleMockApiRequest("/api/github/users/empty/skills");
+      expect(emptySkills?.status).toBe(200);
+      expect((emptySkills?.body as { skills: unknown[] }).skills).toEqual([]);
+
+      const emptyIssues = handleMockApiRequest("/api/matching/users/empty/issues");
+      expect(emptyIssues?.status).toBe(200);
+      expect((emptyIssues?.body as { recommendations: unknown[]; total: number }).total).toBe(0);
+
+      const noIssues = handleMockApiRequest("/api/matching/users/no-issues/issues");
+      expect(noIssues?.status).toBe(200);
+      expect((noIssues?.body as { recommendations: unknown[]; total: number }).total).toBe(0);
+    });
+
+    it("supports /api/v1 prefix routes and autocomplete", () => {
+      const v1Profile = handleMockApiRequest("/api/v1/github/users/octocat");
+      expect(v1Profile?.status).toBe(200);
+
+      const autoRes = handleMockApiRequest("/api/v1/github/users/autocomplete?q=octo");
+      expect(autoRes?.status).toBe(200);
+      expect((autoRes?.body as Array<{ username: string }>).length).toBeGreaterThan(0);
+    });
+
     it("returns null for unrecognized paths", () => {
       const res = handleMockApiRequest("/unrecognized/path");
       expect(res).toBeNull();
+    });
+  });
+
+  describe("End-to-End API Client with NEXT_PUBLIC_MOCK_API=1 (no global fetch patch)", () => {
+    const originalMockApi = process.env.NEXT_PUBLIC_MOCK_API;
+    const originalUseMocks = process.env.NEXT_PUBLIC_USE_MOCKS;
+
+    beforeAll(() => {
+      process.env.NEXT_PUBLIC_MOCK_API = "1";
+      delete process.env.NEXT_PUBLIC_USE_MOCKS;
+    });
+
+    afterAll(() => {
+      if (originalMockApi === undefined) {
+        delete process.env.NEXT_PUBLIC_MOCK_API;
+      } else {
+        process.env.NEXT_PUBLIC_MOCK_API = originalMockApi;
+      }
+      if (originalUseMocks === undefined) {
+        delete process.env.NEXT_PUBLIC_USE_MOCKS;
+      } else {
+        process.env.NEXT_PUBLIC_USE_MOCKS = originalUseMocks;
+      }
+    });
+
+    it("serves analysis, matching, and auth endpoints with zero network calls", async () => {
+      const profile = await fetchUserProfile("octocat");
+      const skills = await fetchUserSkills("octocat");
+      const issues = await fetchMatchedIssues("octocat");
+      const repos = await fetchRecommendedRepositories("octocat");
+      const auth = await fetchAuthStatus();
+
+      expect(profile.username).toBe("octocat");
+      expect(skills.skills.length).toBeGreaterThan(0);
+      expect(issues.recommendations.length).toBeGreaterThan(0);
+      expect(repos.recommendations.length).toBeGreaterThan(0);
+      expect(auth.authenticated).toBe(false);
+    });
+
+    it("returns empty states cleanly for empty and no-issues usernames", async () => {
+      const emptySkills = await fetchUserSkills("empty-results");
+      const emptyIssues = await fetchMatchedIssues("empty");
+      const noIssues = await fetchMatchedIssues("no-issues");
+
+      expect(emptySkills.skills).toEqual([]);
+      expect(emptyIssues.recommendations).toEqual([]);
+      expect(noIssues.recommendations).toEqual([]);
+    });
+
+    it("disables mock mode when NODE_ENV is production", () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      try {
+        (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+        expect(isMockApiEnabled()).toBe(false);
+      } finally {
+        (process.env as Record<string, string | undefined>).NODE_ENV = originalNodeEnv;
+      }
     });
   });
 
