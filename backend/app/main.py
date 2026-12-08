@@ -1,25 +1,36 @@
 from contextlib import asynccontextmanager
+import time
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes.ai import router as ai_router
+from app.api.routes.auth import router as auth_router
+from app.api.routes.friendliness import router as friendliness_router
 from app.api.routes.github import router as github_router
 from app.api.routes.issues import router as issues_router
 from app.api.routes.matching import router as matching_router
-from app.api.routes.friendliness import router as friendliness_router
 from app.api.routes.text_skills import router as text_skills_router
 from app.config import get_settings
 from app.exceptions import APIException
+from app.middleware.auth_context import UserTokenContextMiddleware
+from app.middleware.logging import StructuredLoggingMiddleware
+from app.middleware.rate_limit import IPRateLimitMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.schemas.openapi_serializers import (
     ApiVersionOverviewSerializer,
 )
 from app.schemas.serializers import (
+    ErrorResponseSerializer,
     HealthDiagnosticsSerializer,
     HealthResponseSerializer,
+    ReadinessResponseSerializer,
 )
 from app.services.github_service import (
     GitHubRateLimitError,
@@ -29,7 +40,13 @@ from app.services.github_service import (
     close_client,
     get_github_diagnostics,
 )
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from app.services.session_service import (
+    SESSION_COOKIE_NAME,
+    reset_current_user_token,
+    session_store,
+    set_current_user_token,
+)
+from app.utils.logging import setup_structured_logging
 
 
 @asynccontextmanager
@@ -37,11 +54,6 @@ async def lifespan(app: FastAPI):
     yield
     await close_client()
 
-
-from app.middleware.logging import StructuredLoggingMiddleware
-from app.middleware.rate_limit import IPRateLimitMiddleware
-from app.middleware.security_headers import SecurityHeadersMiddleware
-from app.utils.logging import setup_structured_logging
 
 settings = get_settings()
 setup_structured_logging(level=settings.log_level)
@@ -87,10 +99,16 @@ for backward compatibility.
 * **OpenAPI Specification:** [/openapi.json](/openapi.json)
     """,
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     openapi_tags=tags_metadata,
+    responses={
+        "default": {
+            "model": ErrorResponseSerializer,
+            "description": "Unified error envelope for non-success HTTP responses.",
+        }
+    },
     debug=bool(settings.debug),
     lifespan=lifespan,
     contact={
@@ -103,6 +121,7 @@ for backward compatibility.
     },
 )
 
+app.add_middleware(UserTokenContextMiddleware)
 app.add_middleware(IPRateLimitMiddleware)
 app.add_middleware(StructuredLoggingMiddleware)
 
@@ -120,6 +139,18 @@ app.add_middleware(
 # Added last so it is the outermost middleware and also covers 429 and CORS responses
 if settings.security_headers_enabled:
     app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+
+
+@app.middleware("http")
+async def oauth_session_context_middleware(request: Request, call_next):
+    """Bind the signed-in user's server-side OAuth token to the request context."""
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    session = session_store.get_session(session_id)
+    ctx_token = set_current_user_token(session.access_token if session else None)
+    try:
+        return await call_next(request)
+    finally:
+        reset_current_user_token(ctx_token)
 
 
 def format_error_content(
@@ -157,8 +188,8 @@ async def api_exception_handler(request: Request, exc: APIException):
     )
 
 
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     detail_msg = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
     code_map = {
         400: "BAD_REQUEST",
@@ -183,15 +214,31 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
 
 
+def sanitize_validation_errors(obj: Any) -> Any:
+    """Recursively sanitize validation error structures, converting non-UTF8 bytes to safe strings."""
+    if isinstance(obj, bytes):
+        return obj.decode("utf-8", errors="replace")
+    if isinstance(obj, dict):
+        return {k: sanitize_validation_errors(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [sanitize_validation_errors(v) for v in obj]
+    return obj
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    raw_errors = exc.errors()
+    safe_errors = jsonable_encoder(sanitize_validation_errors(raw_errors))
     return JSONResponse(
         status_code=422,
-        content=format_error_content(
-            code="VALIDATION_ERROR",
-            message="Request validation failed.",
-            details=exc.errors(),
-        ),
+        content={
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Request validation failed.",
+                "details": safe_errors,
+            },
+            "detail": safe_errors,
+        },
     )
 
 
@@ -229,6 +276,18 @@ async def github_upstream_handler(request: Request, exc: GitHubUpstreamError):
             code="UPSTREAM_SERVICE_ERROR",
             message="Upstream GitHub service is temporarily unavailable or returned a server error.",
             details={"status_code": exc.status_code, "url": exc.url},
+        ),
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content=format_error_content(
+            code="INTERNAL_SERVER_ERROR",
+            message="An unexpected server error occurred. Please try again later.",
+            details=str(exc) if getattr(settings, "debug", False) else None,
         ),
     )
 
@@ -288,14 +347,29 @@ async def api_version_directory():
         "documentation": {
             "title": "OpenSourceMate API",
             "version": "1.0.0",
-            "docs_url": "/docs",
-            "redoc_url": "/redoc",
-            "openapi_url": "/openapi.json",
+            "enabled": bool(settings.api_docs_enabled),
+            "docs_url": app.docs_url,
+            "redoc_url": app.redoc_url,
+            "openapi_url": app.openapi_url,
             "tags": [t["name"] for t in tags_metadata],
         },
     }
 
 
+APP_START_TIME: float = time.time()
+
+
+def get_uptime_seconds() -> float:
+    """Calculate backend uptime in seconds since application startup."""
+    return round(time.time() - APP_START_TIME, 2)
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponseSerializer,
+    tags=["Health"],
+    summary="Liveness check (root)",
+)
 @app.get(
     "/api/health",
     response_model=HealthResponseSerializer,
@@ -321,12 +395,49 @@ async def api_version_directory():
     include_in_schema=False,
 )
 async def health_check():
-    """Health check endpoint returning service status, name and version."""
+    """Health check endpoint returning service status, name, version, and uptime."""
     return {
         "status": "healthy",
         "service": "OpenSourceMate API",
         "version": "0.1.0",
+        "uptime": get_uptime_seconds(),
     }
+
+
+@app.get(
+    "/ready",
+    response_model=ReadinessResponseSerializer,
+    tags=["Health"],
+    summary="Readiness check (root)",
+)
+@app.get(
+    "/api/ready",
+    response_model=ReadinessResponseSerializer,
+    tags=["Health"],
+    summary="Readiness check (api)",
+)
+@app.get(
+    "/api/v1/ready",
+    response_model=ReadinessResponseSerializer,
+    tags=["Health"],
+    summary="Readiness check (v1)",
+)
+async def readiness_check():
+    """Readiness check endpoint that verifies upstream GitHub API reachability within a short timeout (Issue #425).
+
+    Returns HTTP 200 when ready, or HTTP 503 when upstream dependencies are unreachable.
+    """
+    github_info = await get_github_diagnostics()
+    is_ready = bool(github_info.get("reachable", False))
+    payload = {
+        "status": "ready" if is_ready else "not_ready",
+        "service": "OpenSourceMate API",
+        "version": "0.1.0",
+        "github_reachable": is_ready,
+        "details": github_info,
+    }
+    status_code = 200 if is_ready else 503
+    return JSONResponse(status_code=status_code, content=payload)
 
 
 @app.get(
@@ -368,10 +479,52 @@ async def health_diagnostics():
     }
 
 
+@app.get("/api/programs", tags=["Matching"], summary="List contributor programs")
+@app.get(
+    "/api/v1/programs", tags=["Matching"], summary="List contributor programs (v1)"
+)
+async def get_programs_shortcut():
+    from app.services.program_service import get_all_programs
+
+    return {"programs": get_all_programs()}
+
+
+@app.get(
+    "/metrics",
+    tags=["Health"],
+    summary="Application and upstream service metrics (Issue #452)",
+)
+@app.get(
+    "/api/metrics",
+    tags=["Health"],
+    summary="Application metrics (api)",
+)
+@app.get(
+    "/api/v1/metrics",
+    tags=["Health"],
+    summary="Application metrics (v1)",
+)
+async def get_metrics():
+    """Optional metrics endpoint providing request counts, latencies, and GitHub error counts.
+
+    Disabled by default. Enabled by setting METRICS_ENABLED=true in the environment.
+    """
+    settings = get_settings()
+    if not settings.metrics_enabled:
+        raise HTTPException(
+            status_code=404,
+            detail="Metrics collection is disabled. Set METRICS_ENABLED=true to enable.",
+        )
+    from app.services.metrics_service import get_metrics_collector
+
+    return get_metrics_collector().get_metrics_snapshot()
+
+
 # ---------------------------------------------------------
 # Routers (Dual-mounted: /api/ and /api/v1/ for compatibility)
 # ---------------------------------------------------------
 # v1 Prefix Routers
+app.include_router(auth_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(github_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(issues_router, prefix="/api/v1", include_in_schema=True)
 app.include_router(ai_router, prefix="/api/v1", include_in_schema=True)
@@ -380,6 +533,7 @@ app.include_router(friendliness_router, prefix="/api/v1", include_in_schema=True
 app.include_router(text_skills_router, prefix="/api/v1", include_in_schema=True)
 
 # Legacy /api/ Routers (Backward Compatibility)
+app.include_router(auth_router, prefix="/api", include_in_schema=False)
 app.include_router(github_router, prefix="/api", include_in_schema=False)
 app.include_router(issues_router, prefix="/api", include_in_schema=False)
 app.include_router(ai_router, prefix="/api", include_in_schema=False)

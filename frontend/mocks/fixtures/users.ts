@@ -87,6 +87,24 @@ export const MOCK_USERS: Record<string, GitHubUserProfile> = {
   torvalds: SHARED_USER_FIXTURES.noBio,
   gaearon: SHARED_USER_FIXTURES.manyRepos,
   "newbie-contributor": SHARED_USER_FIXTURES.noRepos,
+  empty: {
+    ...SHARED_USER_FIXTURES.noRepos,
+    username: "empty",
+    name: "Empty Profile Fixture",
+    bio: "Fixture with zero public repositories, skills, or matched issues.",
+  },
+  "empty-results": {
+    ...SHARED_USER_FIXTURES.noRepos,
+    username: "empty-results",
+    name: "Empty Results Fixture",
+    bio: "Fixture for testing empty repository, skill, and issue states.",
+  },
+  "no-issues": {
+    ...SHARED_USER_FIXTURES.standard,
+    username: "no-issues",
+    name: "No Matching Issues Fixture",
+    bio: "Developer profile whose skills currently match zero open issues.",
+  },
   [forksOnlyLogin]: {
     username: forksOnlyLogin,
     name: "Fork Contributor",
