@@ -113,7 +113,6 @@ export default function Home() {
   const [activeSection, setActiveSection] = useState<string>("analyzer");
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [selectedIssueIndex, setSelectedIssueIndex] = useState<number>(-1);
 
   // IntersectionObserver for active section highlighting in the navbar
   useEffect(() => {
@@ -2261,7 +2260,7 @@ export default function Home() {
                           isMock={isDemoData}
                           username={profile?.username || username}
                           isHidden={isHidden(issue)}
-                          isSelected={idx === selectedIssueIndex}
+                          isSelected={idx === focusedRecommendationIndex}
                           onHide={() => hideIssue(issue)}
                           onRestore={() => restoreIssue(issue)}
                           isFocused={focusedRecommendationIndex === idx}
