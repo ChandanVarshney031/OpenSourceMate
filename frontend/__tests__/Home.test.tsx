@@ -7,6 +7,12 @@ jest.mock("../components/ContributorsWall", () => {
   };
 });
 
+jest.mock("../components/UserAuthButton", () => {
+  return function MockUserAuthButton() {
+    return null;
+  };
+});
+
 // Sample mock data matching backend responses
 const mockProfile = {
   username: "octocat",
@@ -369,5 +375,67 @@ describe("Analyze Flow - Home Component", () => {
     expect(reportLink).toBeInTheDocument();
     expect(reportLink).toHaveAttribute("target", "_blank");
     expect(reportLink.getAttribute("href")).toContain("github.com");
+  });
+
+  it("populates input and triggers cached analysis when clicking an example profile (#523)", async () => {
+    (global.fetch as jest.Mock).mockImplementation(async (input: string) => {
+      if (input.includes("/external-prs")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ total_merged_prs: 0, recent_prs: [] }),
+        };
+      }
+      if (input.includes("/skills")) {
+        return { ok: true, status: 200, json: async () => mockSkills };
+      }
+      if (input.includes("/matching/users/")) {
+        return { ok: true, status: 200, json: async () => mockRecommendations };
+      }
+      return { ok: true, status: 200, json: async () => mockProfile };
+    });
+
+    render(<Home />);
+
+    const exampleBtn = screen.getByTestId("example-profile-octocat");
+    fireEvent.click(exampleBtn);
+
+    const input = screen.getByPlaceholderText(/Enter your GitHub username/i) as HTMLInputElement;
+    expect(input.value).toBe("octocat");
+
+    expect(await screen.findByText("The Octocat")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "http://localhost:8000/api/github/users/octocat",
+      expect.any(Object)
+    );
+  });
+
+  it("handles rate-limit errors cleanly when analyzing an example profile (#523)", async () => {
+    (global.fetch as jest.Mock).mockImplementation(async (input: string) => {
+      if (input.includes("/external-prs")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ total_merged_prs: 0, recent_prs: [] }),
+        };
+      }
+      return {
+        ok: false,
+        status: 429,
+        headers: new Headers({ "X-RateLimit-Reset": "1893456000" }),
+        json: async () => ({
+          error: { code: "RATE_LIMIT_EXCEEDED", message: "Rate limit exceeded" },
+          reset_at: "2030-01-01T00:00:00Z",
+        }),
+      };
+    });
+
+    render(<Home />);
+
+    fireEvent.click(screen.getByTestId("example-profile-octocat"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/rate limit/i)).toBeInTheDocument();
+    });
   });
 });
