@@ -12,20 +12,29 @@ export interface FirstPrLinks {
   forkUrl: string;
   issueUrl: string;
   issueCommentUrl: string;
+  openPrUrl?: string;
 }
 
 export interface FirstPrGitCommands {
   cloneAndBranch: string;
   commitAndPush: string;
+  clone?: string;
+  branch?: string;
+  commit?: string;
+  push?: string;
 }
 
 /**
  * Extracts the GitHub issue number from an issue URL, falling back to fallbackId.
+ * Gracefully handles null, undefined, and non-standard issue URLs without throwing.
  */
 export function extractIssueNumber(
-  issueUrl: string,
-  fallbackId?: number
+  issueUrl?: string | null,
+  fallbackId?: number | string
 ): number | string {
+  if (!issueUrl || typeof issueUrl !== "string") {
+    return fallbackId ?? "issue";
+  }
   const match = issueUrl.match(/\/issues\/(\d+)/);
   if (match && match[1]) {
     return Number(match[1]);
@@ -34,24 +43,33 @@ export function extractIssueNumber(
 }
 
 /**
- * Builds repository and issue links for the First PR checklist.
- * Omits contributingUrl when hasContributing is false.
+ * Builds repository and issue links for the How to Contribute panel.
+ * Omits contributingUrl when hasContributing is false, null, or undefined.
+ * Safely guards against missing or malformed repository and URL parameters.
  */
 export function buildChecklistLinks(
-  repository: string,
-  issueUrl: string,
-  hasContributing: boolean
+  repository?: string | null,
+  issueUrl?: string | null,
+  hasContributing?: boolean | null
 ): FirstPrLinks {
-  const cleanRepo = repository.trim().replace(/^\/+|\/+$/g, "");
-  const cleanIssueUrl = issueUrl.trim().replace(/#.*$/, "");
+  const cleanRepo = (repository || "").trim().replace(/^\/+|\/+$/g, "");
+  const cleanIssueUrl = (issueUrl || "").trim().replace(/#.*$/, "");
 
   return {
-    contributingUrl: hasContributing
-      ? `https://github.com/${cleanRepo}/blob/HEAD/CONTRIBUTING.md`
-      : null,
-    forkUrl: `https://github.com/${cleanRepo}/fork`,
-    issueUrl: cleanIssueUrl,
-    issueCommentUrl: `${cleanIssueUrl}#new_comment_field`,
+    contributingUrl:
+      Boolean(hasContributing) && cleanRepo
+        ? `https://github.com/${cleanRepo}/blob/HEAD/CONTRIBUTING.md`
+        : null,
+    forkUrl: cleanRepo ? `https://github.com/${cleanRepo}/fork` : "https://github.com",
+    issueUrl:
+      cleanIssueUrl ||
+      (cleanRepo ? `https://github.com/${cleanRepo}/issues` : "https://github.com"),
+    issueCommentUrl: cleanIssueUrl
+      ? `${cleanIssueUrl}#new_comment_field`
+      : cleanRepo
+        ? `https://github.com/${cleanRepo}/issues#new_comment_field`
+        : "https://github.com",
+    openPrUrl: cleanRepo ? `https://github.com/${cleanRepo}/compare` : "https://github.com",
   };
 }
 
@@ -59,35 +77,40 @@ export function buildChecklistLinks(
  * Generates copyable git commands pre-filled with the repository name and issue number.
  */
 export function buildGitCommands(
-  repository: string,
-  issueNumber: number | string
+  repository?: string | null,
+  issueNumber: number | string = "issue"
 ): FirstPrGitCommands {
-  const repoParts = repository.trim().split("/").filter(Boolean);
+  const repoParts = (repository || "").trim().split("/").filter(Boolean);
   const repoName = repoParts[1] || repoParts[0] || "repo";
   const branchName = `fix/issue-${issueNumber}`;
 
+  const cloneCmd = `git clone https://github.com/<your-username>/${repoName}.git && cd ${repoName}`;
+  const branchCmd = `git checkout -b ${branchName}`;
+  const commitCmd = `git commit -m "fix: resolve #${issueNumber}"`;
+  const pushCmd = `git push -u origin ${branchName}`;
+
   return {
-    cloneAndBranch: `git clone https://github.com/<your-username>/${repoName}.git && cd ${repoName} && git checkout -b ${branchName}`,
-    commitAndPush: `git add . && git commit -m "fix: resolve #${issueNumber}" && git push -u origin ${branchName}`,
+    clone: cloneCmd,
+    branch: branchCmd,
+    commit: commitCmd,
+    push: pushCmd,
+    cloneAndBranch: `${cloneCmd} && ${branchCmd}`,
+    commitAndPush: `git add . && ${commitCmd} && ${pushCmd}`,
   };
 }
 
 /**
- * Builds the applicable First PR checklist steps for an issue.
+ * Builds the applicable How to Contribute checklist steps for an issue.
  * Hides the CONTRIBUTING step when the repository has no CONTRIBUTING file.
  */
 export function buildFirstPrSteps(options: {
-  repository: string;
-  issueUrl: string;
-  issueId?: number;
-  hasContributing: boolean;
+  repository?: string | null;
+  issueUrl?: string | null;
+  issueId?: number | string;
+  hasContributing?: boolean | null;
 }): FirstPrStep[] {
   const issueNumber = extractIssueNumber(options.issueUrl, options.issueId);
-  const links = buildChecklistLinks(
-    options.repository,
-    options.issueUrl,
-    options.hasContributing
-  );
+  const links = buildChecklistLinks(options.repository, options.issueUrl, options.hasContributing);
   const commands = buildGitCommands(options.repository, issueNumber);
 
   const steps: FirstPrStep[] = [];
@@ -96,7 +119,7 @@ export function buildFirstPrSteps(options: {
     steps.push({
       id: "read-contributing",
       title: "Read the CONTRIBUTING guide",
-      description: "Check setup instructions, coding conventions, and PR rules.",
+      description: "Check setup instructions, coding conventions, and PR guidelines.",
       linkLabel: "Open CONTRIBUTING.md ↗",
       linkUrl: links.contributingUrl,
     });
@@ -107,14 +130,15 @@ export function buildFirstPrSteps(options: {
       id: "ask-assigned",
       title: "Ask to be assigned",
       description:
-        "Leave a short, polite comment on the issue letting maintainers know you'd like to work on it.",
+        "Leave a short, polite comment on the issue letting maintainers know you'd like to work on it, and wait for assignment where the project asks for it to prevent duplicate effort.",
       linkLabel: "Comment on issue ↗",
       linkUrl: links.issueCommentUrl,
     },
     {
       id: "fork-and-branch",
       title: "Fork repository & create a branch",
-      description: "Fork the repository to your GitHub account, clone it, and create a feature branch.",
+      description:
+        "Fork the repository to your GitHub account, clone it locally, and create a feature branch.",
       linkLabel: "Fork repository ↗",
       linkUrl: links.forkUrl,
       command: commands.cloneAndBranch,
@@ -127,9 +151,9 @@ export function buildFirstPrSteps(options: {
     {
       id: "open-pr",
       title: `Commit, push & open a PR referencing #${issueNumber}`,
-      description: `Include "Closes #${issueNumber}" in your pull request description.`,
-      linkLabel: "View issue ↗",
-      linkUrl: links.issueUrl,
+      description: `Commit your changes, push your branch, and open a pull request mentioning "Closes #${issueNumber}".`,
+      linkLabel: "Open pull request ↗",
+      linkUrl: links.openPrUrl || links.issueUrl,
       command: commands.commitAndPush,
     }
   );
@@ -137,10 +161,7 @@ export function buildFirstPrSteps(options: {
   return steps;
 }
 
-export function getChecklistStorageKey(
-  repository: string,
-  issueId: number | string
-): string {
+export function getChecklistStorageKey(repository: string, issueId: number | string): string {
   return `opensourcemate_first_pr_checklist:${repository}:${issueId}`;
 }
 

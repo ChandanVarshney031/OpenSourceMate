@@ -95,4 +95,20 @@ describe("PrintReportButton Component", () => {
     expect(button).not.toBeDisabled();
     expect(screen.getByText("Print / PDF")).toBeInTheDocument();
   });
+
+  it("supports theme prop without breaking no-print or click functionality", () => {
+    const { rerender } = render(<PrintReportButton theme="dark" />);
+    let button = screen.getByRole("button");
+    expect(button.className).toContain("no-print");
+
+    rerender(<PrintReportButton theme="light" />);
+    button = screen.getByRole("button");
+    expect(button.className).toContain("no-print");
+
+    fireEvent.click(button);
+    act(() => {
+      jest.runAllTimers();
+    });
+    expect(window.print).toHaveBeenCalled();
+  });
 });

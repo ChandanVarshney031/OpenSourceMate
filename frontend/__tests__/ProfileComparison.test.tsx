@@ -10,6 +10,7 @@ jest.mock("../utils/apiClient", () => {
     ...actual,
     fetchUserProfile: jest.fn(),
     fetchUserSkills: jest.fn(),
+    fetchMatchedIssues: jest.fn(),
   };
 });
 
@@ -18,6 +19,9 @@ const mockFetchUserProfile = apiClient.fetchUserProfile as jest.MockedFunction<
 >;
 const mockFetchUserSkills = apiClient.fetchUserSkills as jest.MockedFunction<
   typeof apiClient.fetchUserSkills
+>;
+const mockFetchMatchedIssues = apiClient.fetchMatchedIssues as jest.MockedFunction<
+  typeof apiClient.fetchMatchedIssues
 >;
 
 describe("ProfileComparison Component", () => {
@@ -108,7 +112,7 @@ describe("ProfileComparison Component", () => {
     expect(screen.getByRole("tab", { name: /Shared Skills/i })).toBeInTheDocument();
 
     // TypeScript is shared: 20 repos for Alice, 30 repos for Bob
-    expect(screen.getByText("TypeScript")).toBeInTheDocument();
+    expect(screen.getAllByText("TypeScript").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("20")).toBeInTheDocument();
     expect(screen.getAllByText("30").length).toBeGreaterThanOrEqual(1);
   });
@@ -129,10 +133,12 @@ describe("ProfileComparison Component", () => {
 
     render(<ProfileComparison initialUser1="invalid-nonexistent-user" initialUser2="bob" />);
 
-    // User 1 error should be displayed in User 1's column
+    // User 1 error should be displayed in User 1's column including which username failed
     await waitFor(() => {
       expect(screen.getByText(/Developer #1 Error/i)).toBeInTheDocument();
-      expect(screen.getByText(/GitHub user not found/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/GitHub user not found for @invalid-nonexistent-user/i)
+      ).toBeInTheDocument();
     });
 
     // User 2 should succeed and remain visible without being lost
@@ -178,7 +184,7 @@ describe("ProfileComparison Component", () => {
       />
     );
 
-    const swapButton = await screen.findByRole("button", {
+    const [swapButton] = await screen.findAllByRole("button", {
       name: /Swap developer positions/i,
     });
     fireEvent.click(swapButton);
@@ -221,5 +227,84 @@ describe("ProfileComparison Component", () => {
     expect(screen.getByText(/Exclusive to @bob/i)).toBeInTheDocument();
     expect(screen.getByText("Python")).toBeInTheDocument();
     expect(screen.getByText("Docker")).toBeInTheDocument();
+  });
+
+  it("analyzes both profiles with one Compare action and lists issues matching shared skills", async () => {
+    mockFetchUserProfile.mockImplementation(async (username) => {
+      if (username.toLowerCase() === "alice") return user1Profile;
+      if (username.toLowerCase() === "bob") return user2Profile;
+      throw new Error("Not found");
+    });
+
+    mockFetchUserSkills.mockImplementation(async (username) => {
+      if (username.toLowerCase() === "alice") return user1Skills;
+      if (username.toLowerCase() === "bob") return user2Skills;
+      throw new Error("Not found");
+    });
+
+    mockFetchMatchedIssues.mockResolvedValue({
+      username: "alice",
+      skills: ["TypeScript"],
+      recommendations: [
+        {
+          id: 901,
+          title: "Improve TypeScript utility types for compare engine",
+          repository: "Muskankr/OpenSourceMate",
+          url: "https://github.com/Muskankr/OpenSourceMate/issues/901",
+          state: "open",
+          labels: ["good first issue", "typescript"],
+          comments: 1,
+          created_at: "2026-11-20T10:00:00Z",
+          updated_at: "2026-11-29T10:00:00Z",
+          language: "TypeScript",
+          match_score: 92,
+        },
+      ],
+      total: 1,
+    });
+
+    render(<ProfileComparison />);
+
+    fireEvent.change(screen.getByLabelText(/First developer username/i), {
+      target: { value: "alice" },
+    });
+    fireEvent.change(screen.getByLabelText(/Second developer username/i), {
+      target: { value: "bob" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Compare$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Alice Developer")).toBeInTheDocument();
+      expect(screen.getByText("Bob Contributor")).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("shared-skills-issues-section")).toBeInTheDocument();
+      expect(
+        screen.getByText("Improve TypeScript utility types for compare engine")
+      ).toBeInTheDocument();
+    });
+
+    expect(mockFetchMatchedIssues).toHaveBeenCalledWith("alice", {
+      skills: ["TypeScript"],
+      limit: 6,
+    });
+  });
+
+  it("shows a helpful message when comparing a user with themselves", async () => {
+    render(<ProfileComparison />);
+
+    fireEvent.change(screen.getByLabelText(/First developer username/i), {
+      target: { value: "alice" },
+    });
+    fireEvent.change(screen.getByLabelText(/Second developer username/i), {
+      target: { value: "Alice" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Compare$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cannot compare a developer with themselves/i)).toBeInTheDocument();
+    });
+    expect(mockFetchUserProfile).not.toHaveBeenCalled();
   });
 });

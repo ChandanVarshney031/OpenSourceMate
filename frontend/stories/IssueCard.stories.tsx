@@ -2,6 +2,23 @@ import type { Meta, StoryObj } from "@storybook/react";
 import IssueCard from "../components/IssueCard";
 import type { IssueRecommendation } from "../types/api";
 
+const sampleIssue: IssueRecommendation = {
+  id: 48501,
+  title: "Add visual regression tests for issue cards, skill badges and charts",
+  url: "https://github.com/Muskankr/OpenSourceMate/issues/485",
+  repository: "Muskankr/OpenSourceMate",
+  labels: ["good first issue", "frontend", "testing"],
+  language: "TypeScript",
+  difficulty: "Beginner",
+  match_score: 95,
+  comments: 4,
+  created_at: "2026-11-26T12:00:00Z",
+  match_reasons: [
+    "Matched top skill: TypeScript",
+    "Beginner friendly open-source issue",
+  ],
+};
+
 const meta: Meta<typeof IssueCard> = {
   title: "Components/IssueCard",
   component: IssueCard,
@@ -26,35 +43,17 @@ const meta: Meta<typeof IssueCard> = {
 export default meta;
 type Story = StoryObj<typeof IssueCard>;
 
-const baseIssue: IssueRecommendation = {
-  id: 101,
-  title: "Docs: Fix typo in quickstart instructions and add setup examples",
-  url: "https://github.com/org/repo/issues/101",
-  repository: "org/repo",
-  labels: ["good first issue", "documentation"],
-  language: "Markdown",
-  difficulty: "Beginner",
-  match_score: 95,
-  comments: 3,
-  created_at: "2026-11-01T10:00:00Z",
-  match_reasons: ["Matched documentation skill", "Beginner friendly label"],
-};
-
 export const BeginnerDark: Story = {
   args: {
     theme: "dark",
-    issue: baseIssue,
-    isMock: false,
-    isHidden: false,
+    issue: sampleIssue,
   },
 };
 
 export const BeginnerLight: Story = {
   args: {
     theme: "light",
-    issue: baseIssue,
-    isMock: false,
-    isHidden: false,
+    issue: sampleIssue,
   },
 };
 
@@ -62,18 +61,47 @@ export const IntermediateDark: Story = {
   args: {
     theme: "dark",
     issue: {
-      ...baseIssue,
-      id: 102,
-      title: "Improve async exception handling in worker pool and queue drain",
-      labels: ["bug", "help wanted"],
+      ...sampleIssue,
+      id: 48502,
+      title: "Optimize async streaming pipeline for database synchronization",
       language: "Python",
       difficulty: "Intermediate",
       match_score: 82,
-      comments: 7,
-      match_reasons: ["Matches Python skill", "Active discussion"],
+      comments: 11,
+      match_reasons: ["Matched proficiency in Python"],
     },
-    isMock: false,
-    isHidden: false,
+  },
+};
+
+export const IntermediateLight: Story = {
+  args: {
+    theme: "light",
+    issue: {
+      ...sampleIssue,
+      id: 48502,
+      title: "Optimize async streaming pipeline for database synchronization",
+      language: "Python",
+      difficulty: "Intermediate",
+      match_score: 82,
+      comments: 11,
+      match_reasons: ["Matched proficiency in Python"],
+    },
+  },
+};
+
+export const AdvancedDark: Story = {
+  args: {
+    theme: "dark",
+    issue: {
+      ...sampleIssue,
+      id: 48503,
+      title: "Design distributed consensus state-machine engine",
+      language: "Rust",
+      difficulty: "Advanced",
+      match_score: 70,
+      comments: 24,
+      match_reasons: ["Matched systems programming interests"],
+    },
   },
 };
 
@@ -81,25 +109,22 @@ export const AdvancedLight: Story = {
   args: {
     theme: "light",
     issue: {
-      ...baseIssue,
-      id: 103,
-      title: "CLI: implement distributed consensus algorithm and peer discovery",
-      labels: ["core", "architecture"],
+      ...sampleIssue,
+      id: 48503,
+      title: "Design distributed consensus state-machine engine",
       language: "Rust",
       difficulty: "Advanced",
-      match_score: 68,
-      comments: 15,
-      match_reasons: ["Matches Systems Architecture"],
+      match_score: 70,
+      comments: 24,
+      match_reasons: ["Matched systems programming interests"],
     },
-    isMock: false,
-    isHidden: false,
   },
 };
 
 export const HiddenIssueState: Story = {
   args: {
     theme: "dark",
-    issue: baseIssue,
+    issue: sampleIssue,
     isMock: false,
     isHidden: true,
   },
