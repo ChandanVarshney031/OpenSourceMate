@@ -273,7 +273,7 @@ export default function RecommendedIssuesList({
   };
 
   // Apply diversity cap per repository
-  const { visibleIssues, hiddenByRepo } = useMemo(() => {
+  const { visibleIssues } = useMemo(() => {
     return applyRepoDiversityCap(filteredIssues, repoCap, expandedRepos);
   }, [filteredIssues, repoCap, expandedRepos]);
 
