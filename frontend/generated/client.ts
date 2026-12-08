@@ -253,7 +253,7 @@ export function createGeneratedApiClient(
         signal: options.signal,
       });
     },
-    getApiV1MatchingUsersByUsernameIssues(options: { path: { username: string }; query?: { exclude_stale?: boolean; skills?: string[] | null; program?: string | null; limit?: number; cursor?: number }; signal?: AbortSignal }): Promise<Record<string, unknown>> {
+    getApiV1MatchingUsersByUsernameIssues(options: { path: { username: string }; query?: { exclude_stale?: boolean; skills?: string[] | null; program?: string | null; limit?: number; cursor?: number; preferred_languages?: string[] | null; excluded_orgs?: string[] | null; max_age_days?: number | null; expected_time?: string | null }; signal?: AbortSignal }): Promise<Record<string, unknown>> {
       return execute<Record<string, unknown>>(`${normalizeV1Path(`/api/v1/matching/users/${encodeURIComponent(String(options.path.username))}/issues`, v1Prefix)}${buildQueryString(options.query)}`, {
         method: "GET",
         signal: options.signal,
