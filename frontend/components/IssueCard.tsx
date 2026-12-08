@@ -6,6 +6,7 @@ import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
+import IssueClarityBadge from "./IssueClarityBadge";
 import FirstPrChecklistPanel from "./FirstPrChecklistPanel";
 import TimeAgo from "./TimeAgo";
 import { KNOWN_REPO_FRIENDLINESS } from "../utils/repoFriendliness";
@@ -19,6 +20,7 @@ export interface IssueCardProps {
   isSelected?: boolean;
   onHide?: () => void;
   onRestore?: () => void;
+  onSelect?: (issue: IssueRecommendation) => void;
   onOpenRepoDetails?: (repository: string, triggerElement: HTMLElement) => void;
 }
 
@@ -31,6 +33,7 @@ export default function IssueCard({
   isSelected = false,
   onHide,
   onRestore,
+  onSelect,
   onOpenRepoDetails,
 }: IssueCardProps) {
   const isDark = theme === "dark";
@@ -186,6 +189,9 @@ export default function IssueCard({
             >
               {difficulty}
             </span>
+
+            {/* Deterministic Body Clarity Badge (Issue #520) */}
+            <IssueClarityBadge issue={issue} theme={theme} />
 
             {/* Learning Mode Badge */}
             {issue.is_learning_mode && (
@@ -380,11 +386,15 @@ export default function IssueCard({
             </div>
           )}
 
-          {/* First Pull Request Checklist (Issue #475) */}
-          <FirstPrChecklistPanel
+          {/* How to Contribute / First Pull Request Checklist (Issue #400 / #475) */}
+          <HowToContributePanel
             issue={issue}
             theme={theme}
-            hasContributing={KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false}
+            hasContributing={
+              (issue as any).hasContributing ??
+              (issue as any).has_contributing ??
+              KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false
+            }
           />
         </div>
 
@@ -400,6 +410,23 @@ export default function IssueCard({
             <span className="text-sm font-bold sm:text-base">{score}%</span>
             <span className="block text-[10px] uppercase tracking-wider text-gray-400">Match</span>
           </div>
+
+          {/* View Details Button (Issue #340 Drawer) */}
+          {onSelect && (
+            <button
+              type="button"
+              onClick={() => onSelect(issue)}
+              data-testid="view-details-button"
+              aria-label={`View details for "${issue.title}"`}
+              className={`w-full sm:w-auto rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                isDark
+                  ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20"
+                  : "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              View details
+            </button>
+          )}
 
           {/* Repository Details Drawer Trigger (Issue #444) */}
           {onOpenRepoDetails && (

@@ -64,6 +64,17 @@ export interface ProgramsResponse {
   programs: ContributorProgram[];
 }
 
+export type IssueClarityLabel = "Clear" | "OK" | "Vague";
+
+export interface IssueClaritySummary {
+  label: IssueClarityLabel;
+  score: number;
+  max_score: number;
+  signals: string[];
+  ranking_bonus: number;
+  summary: string;
+}
+
 export interface IssueRecommendation {
   id: number;
   title: string;
@@ -74,6 +85,9 @@ export interface IssueRecommendation {
   comments: number;
   created_at: string;
   updated_at: string;
+  body?: string;
+  author?: string;
+  number?: number;
   language?: string;
   match_score?: number;
   score?: number;
@@ -82,6 +96,7 @@ export interface IssueRecommendation {
   explanation?: string;
   is_ai_generated?: boolean;
   difficulty?: string;
+  clarity?: IssueClaritySummary;
   is_mock?: boolean;
   is_learning_mode?: boolean;
   learning_skill?: string;
@@ -104,6 +119,53 @@ export interface MatchedIssuesResponse {
   total?: number;
   next_cursor?: number | null;
   limit?: number;
+}
+
+export interface WhyNotExclusion {
+  filter: "language" | "age" | "assigned" | "closed" | "archived" | "preferences" | string;
+  message: string;
+}
+
+export interface WhyNotScoreComponents {
+  language_points: number;
+  keyword_points: number;
+  good_first_issue_points: number;
+  help_wanted_points: number;
+  recency_points: number;
+  comments_points: number;
+}
+
+export interface WhyNotScoreBreakdown {
+  total_score: number;
+  raw_score: number;
+  matched_skills: string[];
+  reasons: string[];
+  components: WhyNotScoreComponents;
+}
+
+export interface WhyNotRecommendedRequest {
+  url: string;
+  username?: string;
+  skills?: string[];
+  language_filter?: string;
+  label_filter?: string;
+  program?: string;
+  min_score?: number;
+  limit?: number;
+}
+
+export interface WhyNotRecommendedResponse {
+  status: "excluded" | "ranked" | "not_found";
+  target_type: "issue" | "repository";
+  url: string;
+  repository: string;
+  issue_title?: string | null;
+  summary: string;
+  exclusions: WhyNotExclusion[];
+  score_breakdown: WhyNotScoreBreakdown | null;
+  rank_position: number | null;
+  total_compared: number;
+  cached?: boolean;
 }
 
 export interface RecommendedRepositoryIssueSummary {

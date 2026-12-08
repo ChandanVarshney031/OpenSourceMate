@@ -33,11 +33,13 @@ OpenSourceMate एक AI-संचालित ओपन-सोर्स यो�
 - [🛠️ टेक स्टैक (Tech Stack)](#%EF%B8%8F-टेक-स्टैक-tech-stack)
 - [🚀 शुरुआत कैसे करें (Getting Started)](#-शुरुआत-कैसे-करें-getting-started)
   - [GitHub Codespaces में विकास करें (Develop in GitHub Codespaces)](#github-codespaces-में-विकास-करें-develop-in-github-codespaces)
+  - [🐳 Docker Compose के साथ चलाएं (Run with Docker Compose)](#-docker-compose-के-साथ-चलाएं-run-with-docker-compose)
   - [आवश्यक शर्तें (Prerequisites)](#आवश्यक-शर्तें-prerequisites)
   - [1. रिपॉजिटरी को क्लोन करें (Clone the repository)](#1-रिपॉजिटरी-को-क्लोन-करें-clone-the-repository)
   - [2. फ्रंटएंड चलाएं (Run the frontend)](#2-फ्रंटएंड-चलाएं-run-the-frontend)
   - [3. बैकएंड चलाएं (Run the backend)](#3-बैकएंड-चलाएं-run-the-backend)
   - [बैकएंड टेस्ट चलाएं (Run the backend tests)](#बैकएंड-टेस्ट-चलाएं-run-the-backend-tests)
+- [🌐 होस्टिंग और डिप्लॉयमेंट (Hosting & Deployment)](docs/DEPLOYMENT.md)
 - [⚡ रूट डेवलपमेंट कमांड्स (Makefile & PowerShell)](#-रूट-डेवलपमेंट-कमांड्स-makefile--powershell)
 - [📡 API एंडपॉइंट्स और एरर हैंडलिंग (API Endpoints & Error Handling)](#-api-एंडपॉइंट्स-और-एरर-हैंडलिंग-api-endpoints--error-handling)
   - [हेल्थ चेक (Health Check)](#हेल्थ-चेक-health-check)
@@ -148,7 +150,7 @@ OpenSourceMate/
 └── README.md
 ```
 
-> 📖 विस्तृत सिस्टम डिज़ाइन, कंपोनेंट आरेख और अनुरोध प्रवाह (request flows) के लिए [ARCHITECTURE.md](ARCHITECTURE.md) देखें।
+> 📖 विस्तृत सिस्टम डिज़ाइन, Mermaid अनुरोध-प्रवाह/स्कोरिंग आरेख, बैकएंड सेवा सीमाओं और कैशिंग आर्किटेक्चर के लिए [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (और [ARCHITECTURE.md](ARCHITECTURE.md)) देखें।
 
 ---
 
@@ -204,6 +206,32 @@ OpenSourceMate/
 
 ---
 
+### 🐳 Docker Compose के साथ चलाएं (Run with Docker Compose)
+
+योगदानकर्ता किसी भी मैन्युअल सेटअप के बिना केवल एक कमांड के साथ फ्रंटएंड और बैकएंड दोनों को एक साथ चला सकते हैं:
+
+```bash
+# 1. रिपॉजिटरी को क्लोन करें
+git clone https://github.com/Muskankr/OpenSourceMate.git
+cd OpenSourceMate
+
+# 2. सभी सेवाएँ शुरू करें
+docker compose up
+```
+
+दोनों सेवाएँ स्वचालित रूप से शुरू हो जाती हैं:
+
+- **फ्रंटएंड यूआई:** [`http://localhost:3000`](http://localhost:3000)
+- **बैकएंड एपीआई:** [`http://localhost:8000`](http://localhost:8000)
+- **ओपनएपीआई डॉक्स:** [`http://localhost:8000/docs`](http://localhost:8000/docs)
+
+#### एनवायरनमेंट सेटिंग्स और सीक्रेट्स सुरक्षा
+
+- **सुरक्षित डिफ़ॉल्ट सेटिंग्स:** दोनों कंटेनर सुरक्षित स्थानीय विकास डिफ़ॉल्ट के साथ शुरू होते हैं। इमेज लेयर्स में कोई सीक्रेट्स नहीं जोड़े जाते।
+- **वैकल्पिक सेटिंग्स:** उच्च GitHub API दर सीमा के लिए `.env.example` को `.env` के रूप में कॉपी करें और `GITHUB_TOKEN` दर्ज करें।
+
+---
+
 ### आवश्यक शर्तें (Prerequisites)
 
 सुनिश्चित करें कि आपके सिस्टम में निम्नलिखित इंस्टॉल हैं:
@@ -256,6 +284,17 @@ npm run dev
 ```text
 http://localhost:3000
 ```
+
+### ऑफलाइन फ्रंटएंड मॉक मोड (बैकएंड या GitHub टोकन के बिना)
+
+बिना Python बैकएंड, नेटवर्क एक्सेस या GitHub टोकन के UI पर काम करने के लिए `NEXT_PUBLIC_MOCK_API=1` के साथ डेव सर्वर शुरू करें (`NEXT_PUBLIC_USE_MOCKS=true` भी समर्थित है)। प्रोडक्शन बिल्ड (`NODE_ENV === "production"`) से मॉक लेयर स्वचालित रूप से बाहर रहती है:
+
+```bash
+cd frontend
+NEXT_PUBLIC_MOCK_API=1 npm run dev
+```
+
+मॉक मोड में विशिष्ट UI स्थितियाँ जाँचने के लिए इन विशेष यूज़रनेम्स को खोजें (`octocat`, `tiangolo`, `torvalds`, `gaearon`, `empty`, `empty-results`, `no-issues`, `newbie-contributor`, `forks-only-dev`, `not-found`/`404`, `rate-limited`/`403`/`429`, `server-error`/`500`) — पूरा विवरण [docs/mock-api.md](docs/mock-api.md) में देखें।
 
 ---
 
@@ -333,6 +372,12 @@ pytest --cov=app --cov-report=term-missing
 CI द्वारा न्यूनतम 80% कवरेज सीमा (coverage threshold) अनिवार्य की गई है।
 
 > बैकएंड सेटअप वर्तमान में निरंतर विकसित हो रहा है। प्रोजेक्ट के आगे बढ़ने के साथ अधिक विस्तृत सेटअप निर्देश और एनवायरनमेंट कॉन्फ़िगरेशन प्रलेखित किए जाएंगे।
+
+---
+
+## 🌐 होस्टिंग और डिप्लॉयमेंट (Hosting & Deployment)
+
+क्या आप **OpenSourceMate** का अपना इंस्टेंस होस्ट करना चाहते हैं? Vercel (फ्रंटएंड), Render / Railway (बैकएंड), Docker Compose, सभी आवश्यक एनवायरनमेंट वेरिएबल्स और **GitHub Token व CORS चेकलिस्ट** के लिए हमारी [Deployment & Self-Hosting Guide](docs/DEPLOYMENT.md) देखें।
 
 ---
 
@@ -451,7 +496,11 @@ OpenSourceMate Next.js फ्रंटएंड और FastAPI बैकएं�
 | `CORS_ALLOW_METHODS`        | `backend/.env`        | Dev: नहीं, Prod: नहीं    | अनुमत HTTP विधियों की अल्पविराम से अलग सूची या JSON सरणी। डिफ़ॉल्ट: `["*"]`।                                                                                                                                                                                                                                                           |
 | `CORS_ALLOW_HEADERS`        | `backend/.env`        | Dev: नहीं, Prod: नहीं    | अनुमत HTTP हेडर की अल्पविराम से अलग सूची या JSON सरणी। डिफ़ॉल्ट: `["*"]`।                                                                                                                                                                                                                                                              |
 | `GITHUB_TOKEN`              | `backend/.env`        | Dev: नहीं, Prod: नहीं    | GitHub पर्सनल एक्सेस टोकन (classic या fine-grained)। GitHub REST API दर सीमा को 60 से बढ़ाकर 5,000 अनुरोध/घंटा करता है। सुरक्षित डिफ़ॉल्ट: खाली (अनाधिकृत अनुरोध)। इसे प्राप्त करने के लिए, GitHub **Settings > Developer Settings > Personal access tokens** पर जाएं और टोकन जनरेट करें (सार्वजनिक केवल-पढ़ने की अनुमति पर्याप्त है)। |
-| `GITHUB_CACHE_TTL`          | `backend/.env`        | Dev: नहीं, Prod: नहीं    | GitHub प्रोफाइल और रिपॉजिटरी API प्रतिक्रियाओं के लिए इन-मेमोरी कैश अवधि (सेकंड में)। सुरक्षित डिफ़ॉल्ट: `300` (5 मिनट)। विकास के दौरान इन-मेमोरी कैशिंग अक्षम करने के लिए `0` पर सेट करें।                                                                                                                                            |
+| `GITHUB_CACHE_TTL`          | `backend/.env`        | Dev: नहीं, Prod: नहीं    | GitHub प्रोफाइल और रिपॉजिटरी API प्रतिक्रियाओं के लिए कैश अवधि (सेकंड में)। सुरक्षित डिफ़ॉल्ट: `300` (5 मिनट)। कैशिंग अक्षम करने के लिए `0` पर सेट करें।                                                                                                                                                                     |
+| `CACHE_BACKEND`             | `backend/.env`        | Dev: नहीं, Prod: नहीं    | स्थायी कैश बैकएंड (`memory` डिफ़ॉल्ट, `sqlite`, या `redis`); विफलता पर स्वतः मेमोरी पर वापस जाता है। देखें [Caching Guide](docs/caching.md)।                                                                                                                                                                              |
+| `CACHE_VERSION`             | `backend/.env`        | Dev: नहीं, Prod: नहीं    | कैश प्रारूप संस्करण कुंजी (`v1` डिफ़ॉल्ट); असंगत पुराने डेटा को अनदेखा करने के लिए इसे बढ़ाएँ।                                                                                                                                                                                                                          |
+| `CACHE_SQLITE_PATH`         | `backend/.env`        | Dev: नहीं, Prod: नहीं    | `CACHE_BACKEND=sqlite` के लिए SQLite फ़ाइल पथ (डिफ़ॉल्ट `.cache/opensourcemate_cache.db`)।                                                                                                                                                                                                                             |
+| `CACHE_REDIS_URL`           | `backend/.env`        | Dev: नहीं, Prod: नहीं    | `CACHE_BACKEND=redis` के लिए Redis कनेक्शन URL (जैसे `redis://localhost:6379/0`)।                                                                                                                                                                                                                                     |
 | `GITHUB_MAX_REPO_PAGES`     | `backend/.env`        | Dev: नहीं, Prod: नहीं    | प्रति उपयोगकर्ता प्रोफाइल फेच के लिए अनुमत अधिकतम पेजिनेशन कॉल की संख्या। सुरक्षित डिफ़ॉल्ट: `3`।                                                                                                                                                                                                                                      |
 | `GITHUB_REPOS_PER_PAGE`     | `backend/.env`        | Dev: नहीं, Prod: नहीं    | GitHub API से प्रति पृष्ठ अनुरोधित रिपॉजिटरी की संख्या (GitHub द्वारा अनुमत अधिकतम 100 है)। सुरक्षित डिफ़ॉल्ट: `100`।                                                                                                                                                                                                                  |
 | `GITHUB_MAX_REPOS_CAP`      | `backend/.env`        | Dev: नहीं, Prod: नहीं    | प्रति उपयोगकर्ता प्रोफ़ाइल में विश्लेषित कुल रिपॉजिटरी की व्यावहारिक अधिकतम सीमा। सुरक्षित डिफ़ॉल्ट: `300`।                                                                                                                                                                                                                            |
@@ -460,7 +509,8 @@ OpenSourceMate Next.js फ्रंटएंड और FastAPI बैकएं�
 | `GEMINI_API_KEY`            | `backend/.env`        | Dev: नहीं, Prod: नहीं    | `AISettings` द्वारा समर्थित वैकल्पिक Google Gemini API कुंजी। सुरक्षित डिफ़ॉल्ट: खाली।                                                                                                                                                                                                                                                 |
 | `OSM_MAX_EXPLANATION_WORDS` | `backend/.env`        | Dev: नहीं, Prod: नहीं    | AI-जनरेटेड इश्यू मिलान स्पष्टीकरण के लिए अधिकतम शब्द गणना। सुरक्षित डिफ़ॉल्ट: `50`।                                                                                                                                                                                                                                                    |
 | `OSM_USE_EMBEDDINGS`        | `backend/.env`        | Dev: नहीं, Prod: नहीं    | इश्यू मिलान के लिए वैकल्पिक सिमेंटिक sentence-transformers एम्बेडिंग को सक्षम करने के लिए फ्लैग (`true`/`false`)। सुरक्षित डिफ़ॉल्ट: `false`।                                                                                                                                                                                          |
-| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: नहीं, Prod: **हाँ** | Next.js फ्रंटएंड द्वारा एक्सेस किया जाने वाला FastAPI बैकएंड सर्वर का बेस URL। सुरक्षित डिफ़ॉल्ट: `http://localhost:8000`। उत्पादन में, इसे अपने तैनात बैकएंड API URL पर सेट करें।                                                                                                                                                     |
+| `NEXT_PUBLIC_API_URL`       | `frontend/.env.local` | Dev: नहीं, Prod: **हाँ** | Next.js फ्रंटएंड द्वारा एक्सेस किया जाने वाला FastAPI बैकएंड सर्वर का बेस URL। सुरक्षित डिफ़ॉल्ट: `http://localhost:8000`। उत्पादन में, इसे अपने तैनात बैकएंड API URL पर सेट करें। |
+| `NEXT_PUBLIC_MOCK_API`      | `frontend/.env.local` | Dev: नहीं, Prod: नहीं    | बिना बैकएंड या GitHub टोकन के रिकॉर्ड किए गए फिक्स्चर चलाने के लिए `1` सेट करें (`NEXT_PUBLIC_USE_MOCKS=true` भी समर्थित है); प्रोडक्शन बिल्ड में स्वतः बाहर रखा जाता है। |
 
 > **फ़्रेमवर्क और देव/उत्पादन नोट्स:**
 >

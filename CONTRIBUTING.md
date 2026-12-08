@@ -18,6 +18,7 @@ Thank you for your interest in contributing to **OpenSourceMate**! OpenSourceMat
 - [Running Tests & Coverage](#running-tests--coverage)
 - [Development Workflow](#development-workflow)
   - [Claiming an Issue](#claiming-an-issue)
+  - [Issue Triage & Maintainer Playbook](#issue-triage--maintainer-playbook)
   - [Issue Assignment & Inactivity Policy](#issue-assignment--inactivity-policy)
   - [Proposing Larger Changes (RFC Process)](#proposing-larger-changes-rfc-process)
   - [Branch Naming Conventions](#branch-naming-conventions)
@@ -59,6 +60,12 @@ Before contributing, ensure you have the following installed on your system:
 ---
 
 ## Project Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for Mermaid diagrams and module-by-module explanations of:
+- How a username flows from the frontend through the API to GitHub
+- Which backend services call GitHub vs. run pure computation
+- Where skill, issue, repository, and friendliness scoring happens
+- What the frontend caches (`Service Worker` and `localStorage`) and how backend `TTLCache`/ETag caching works
 
 OpenSourceMate is organized as a monorepo with separate frontend and backend directories:
 
@@ -191,16 +198,17 @@ curl http://localhost:8000/ready
 
 You can develop and test the frontend completely offline without running the backend server or needing a GitHub token:
 
-- **Browser Mocking**: Start Next.js with mocking enabled:
+- **In-App Mock Switch**: Start Next.js with recorded fixtures enabled (excluded automatically from production builds):
   ```bash
-  NEXT_PUBLIC_USE_MOCKS=true npm run dev
+  NEXT_PUBLIC_MOCK_API=1 npm run dev
   ```
+  (`NEXT_PUBLIC_USE_MOCKS=true` is also supported as an alias.)
 - **Lightweight Mock Server**: Run the Node.js mock API server on port 8000:
   ```bash
   npm run mock-server
   ```
 
-See the [Mock API Guide](docs/mock-api.md) for test fixtures (`octocat`, `torvalds`, `not-found`, `rate-limited`).
+See the [Mock API Guide](docs/mock-api.md) for special usernames (`octocat`, `torvalds`, `empty`, `no-issues`, `not-found`, `rate-limited`, `server-error`).
 
 ---
 
@@ -239,7 +247,7 @@ After updating dependencies, install them in a clean environment and run the rel
 ### Frontend (`frontend/.env.local`)
 
 - `NEXT_PUBLIC_API_URL`: Backend API base URL (defaults to `http://localhost:8000`).
-- `NEXT_PUBLIC_USE_MOCKS`: _(Optional)_ Set to `true` to run offline using realistic mock API fixtures.
+- `NEXT_PUBLIC_MOCK_API`: _(Optional)_ Set to `1` (or `NEXT_PUBLIC_USE_MOCKS=true`) to run offline using recorded fixtures (excluded from production builds).
 
 ---
 
@@ -304,6 +312,13 @@ We welcome first-time contributors and experienced developers alike.
 5. Once confirmed, create a feature branch from the latest main and reference the issue in your pull request.
 
 If you can no longer work on a claimed issue, let the maintainers know so someone else can take it.
+
+### Issue Triage & Maintainer Playbook
+
+Maintainers and reviewers follow the [Maintainer Issue Triage Playbook](docs/TRIAGE.md) for:
+- Redirecting questions, early ideas, and showcases to GitHub Discussions (via [`.github/DISCUSSION_TEMPLATE/`](.github/DISCUSSION_TEMPLATE/) and [`.github/ISSUE_TEMPLATE/config.yml`](.github/ISSUE_TEMPLATE/config.yml))
+- Complete definitions of all issue, area, difficulty, and status labels
+- Priority rules (`P0`–`P3`), the `good first issue` readiness checklist, and criteria for closing issues as duplicate or not planned
 
 #### Issue Assignment & Inactivity Policy
 

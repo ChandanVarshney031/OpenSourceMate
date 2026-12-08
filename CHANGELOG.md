@@ -7,7 +7,7 @@ All notable changes to OpenSourceMate are recorded here. The format follows
 
 ### Added
 
-- Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
+- Frontend: Issue detail drawer with safely rendered Markdown, strict zero-dependency XSS sanitization, long body truncation with "Show more", comment count, labels, and accessible keyboard navigation (Escape key and focus trapping) (#340).
 - Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
 - Backend & Frontend: Repository recommendations ranked deterministically by skill overlap (#399). Added `backend/app/services/repo_recommendation_service.py` and `GET /api/matching/users/{username}/repositories`, reusing cached GitHub search and repository metadata responses (TTL + ETag) to stay within API limits while strictly excluding archived repositories. Added `RecommendedRepositoriesList` and `rankRepositoriesFromIssues` on the frontend showing open `good first issue` count, primary language, last activity, and direct links to matching issues (`docs/repository-recommendations.md`).
 

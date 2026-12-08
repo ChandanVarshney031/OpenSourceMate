@@ -3,12 +3,19 @@
 import React, { useState, useEffect, useCallback, useId } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { fetchUserProfile, fetchUserSkills, ApiClientError } from "../utils/apiClient";
+import {
+  fetchUserProfile,
+  fetchUserSkills,
+  fetchMatchedIssues,
+  ApiClientError,
+} from "../utils/apiClient";
 import { validateGitHubUsername } from "../utils/validation";
 import { computeProfileComparison } from "../utils/compareProfiles";
 import { resolveFaqLinkForError } from "../utils/faqLinks";
 import type { UserComparisonState } from "../types/compare";
+import type { IssueRecommendation } from "../types/api";
 import TechIcon from "./TechIcon";
+import IssueCard from "./IssueCard";
 
 interface ProfileComparisonProps {
   initialUser1?: string;
@@ -43,18 +50,24 @@ export default function ProfileComparison({
   });
 
   const [activeTab, setActiveTab] = useState<"shared" | "unique" | "all">("shared");
+  const [sharedIssues, setSharedIssues] = useState<IssueRecommendation[]>([]);
+  const [sharedIssuesLoading, setSharedIssuesLoading] = useState(false);
+  const [sharedIssuesError, setSharedIssuesError] = useState<string | null>(null);
 
   const input1Id = useId();
   const input2Id = useId();
 
-  // Helper to extract a friendly error message from unknown error
-  const getErrorMessage = (err: unknown, fallback: string): string => {
+  // Helper to extract a friendly error message from unknown error including the failed username
+  const getErrorMessage = (err: unknown, fallback: string, username?: string): string => {
+    const userSuffix = username ? ` for @${username}` : "";
     if (err instanceof ApiClientError) {
-      if (err.status === 404) return "GitHub user not found.";
+      if (err.status === 404) return `GitHub user not found${userSuffix}.`;
       if (err.status === 403 || err.code === "RATE_LIMIT_EXCEEDED") {
-        return "GitHub API rate limit exceeded. Please try again later.";
+        return `GitHub API rate limit exceeded${userSuffix}. Please try again later.`;
       }
-      return err.message || fallback;
+      return err.message
+        ? `${err.message}${username && !err.message.includes(username) ? ` (@${username})` : ""}`
+        : fallback;
     }
     if (
       err &&
@@ -62,7 +75,7 @@ export default function ProfileComparison({
       "status" in err &&
       (err as { status?: number }).status === 404
     ) {
-      return "GitHub user not found.";
+      return `GitHub user not found${userSuffix}.`;
     }
     if (err instanceof Error) return err.message;
     return fallback;
@@ -113,7 +126,7 @@ export default function ProfileComparison({
           ...prev,
           username: clean,
           loading: false,
-          error: getErrorMessage(err, `Failed to load data for @${clean}`),
+          error: getErrorMessage(err, `Failed to load data for @${clean}`, clean),
         }));
       }
     },
@@ -191,6 +204,52 @@ export default function ProfileComparison({
   const hasData2 = !!user2State.profile && !user2State.loading;
   const hasBothData = hasData1 && hasData2;
   const isAnyLoading = user1State.loading || user2State.loading;
+
+  const sharedSkillNamesKey = comparison.sharedSkills.map((s) => s.name).join(",");
+
+  useEffect(() => {
+    if (!hasBothData || !user1State.username || comparison.sharedSkills.length === 0) {
+      setSharedIssues([]);
+      setSharedIssuesLoading(false);
+      setSharedIssuesError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const sharedNames = comparison.sharedSkills.map((s) => s.name).slice(0, 5);
+
+    async function loadSharedIssues() {
+      setSharedIssuesLoading(true);
+      setSharedIssuesError(null);
+      try {
+        const res = await fetchMatchedIssues(user1State.username, {
+          skills: sharedNames,
+          limit: 6,
+        });
+        if (!cancelled) {
+          setSharedIssues(res.recommendations || []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSharedIssues([]);
+          setSharedIssuesError(
+            err instanceof Error ? err.message : "Could not load issues for shared skills."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setSharedIssuesLoading(false);
+        }
+      }
+    }
+
+    loadSharedIssues();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasBothData, user1State.username, sharedSkillNamesKey]);
 
   // Theming classes
   const isDark = theme === "dark";
@@ -782,6 +841,77 @@ export default function ProfileComparison({
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Issues Matching Shared Skills (Issue #398) */}
+      {hasBothData && (
+        <section
+          aria-label="Issues matching shared skills"
+          data-testid="shared-skills-issues-section"
+          className={`rounded-2xl border p-6 transition-all duration-300 ${cardBg}`}
+        >
+          <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className={`text-lg font-bold ${textPrimary}`}>Issues Matching Shared Skills</h3>
+              <p className={`text-sm ${textSecondary}`}>
+                Open-source issues suited for both @{comparison.user1.username} and @
+                {comparison.user2.username} to pair on.
+              </p>
+            </div>
+            {comparison.sharedSkills.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {comparison.sharedSkills.slice(0, 5).map((skill) => (
+                  <span
+                    key={skill.name}
+                    className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                      isDark
+                        ? "border-purple-500/30 bg-purple-500/10 text-purple-300"
+                        : "border-purple-200 bg-purple-50 text-purple-700"
+                    }`}
+                  >
+                    {skill.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {comparison.sharedSkills.length === 0 ? (
+            <p className={`text-sm ${textSecondary}`}>
+              No shared skills detected between @{comparison.user1.username} and @
+              {comparison.user2.username} yet.
+            </p>
+          ) : sharedIssuesLoading ? (
+            <div className="py-6 text-center text-sm text-gray-400">
+              Finding issues matching shared skills...
+            </div>
+          ) : sharedIssuesError ? (
+            <div
+              className={`rounded-xl border p-4 text-xs ${
+                isDark
+                  ? "border-amber-500/20 bg-amber-500/5 text-amber-300"
+                  : "border-amber-200 bg-amber-50 text-amber-800"
+              }`}
+            >
+              Unable to load shared-skill issues right now ({sharedIssuesError}).
+            </div>
+          ) : sharedIssues.length === 0 ? (
+            <p className={`text-sm ${textSecondary}`}>
+              No matching open issues found for the shared skills right now.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {sharedIssues.map((issue) => (
+                <IssueCard
+                  key={issue.id}
+                  issue={issue}
+                  theme={theme}
+                  username={comparison.user1.username}
+                />
+              ))}
             </div>
           )}
         </section>

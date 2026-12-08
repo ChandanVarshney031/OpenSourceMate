@@ -43,7 +43,7 @@ class ErrorResponseSerializer(BaseModel):
 # Health Check Serializers
 # ---------------------------------------------------------
 class HealthResponseSerializer(BaseModel):
-    """Health check response serializer for GET /api/health and /api/health/."""
+    """Health check response serializer for GET /health, /api/health and /api/health/."""
 
     status: str = Field(
         default="healthy",
@@ -59,6 +59,11 @@ class HealthResponseSerializer(BaseModel):
         default="0.1.0",
         description="API semantic version",
         json_schema_extra={"example": "0.1.0"},
+    )
+    uptime: float = Field(
+        default=0.0,
+        description="Process uptime in seconds since startup",
+        json_schema_extra={"example": 15.42},
     )
 
 
@@ -328,6 +333,9 @@ class MatchedIssueRecommendationSerializer(BaseModel):
     score: float = Field(..., description="Matching relevance score")
     score_method: str = Field(
         default="keyword-tfidf", description="Scoring methodology"
+    )
+    clarity: dict[str, Any] | None = Field(
+        default=None, description="Deterministic issue body clarity signals (Issue #520)"
     )
     ai_explanation: str | None = Field(
         default=None, description="Optional AI explanation"
