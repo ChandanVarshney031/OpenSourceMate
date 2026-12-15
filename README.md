@@ -1,6 +1,8 @@
 # OpenSourceMate
 
+
 **English** | [हिन्दी](README.hi.md)
+
 
 [![CI](https://github.com/Muskankr/OpenSourceMate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Muskankr/OpenSourceMate/actions/workflows/ci.yml)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Muskankr/OpenSourceMate)
@@ -13,7 +15,9 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
 
+
 > **Find open-source opportunities that match your skills.**
+
 
 OpenSourceMate is an AI-powered open-source contribution discovery platform that analyzes a developer's public GitHub profile and technical experience to help identify meaningful contribution opportunities.
 
@@ -21,9 +25,12 @@ The project is being developed with a focus on making open-source contribution d
 
 > ❄️ **NWOC'26 Contributors:** Check out our [NWOC'26 Participant Guide](PROGRAM_GUIDE.md) to learn how to claim issues, issue difficulty levels (L1/L2/L3), scoring, and review timelines!
 
+
 ---
 
+
 ## 📑 Table of Contents
+
 
 - [✨ Current Features](#-current-features)
   - [🔎 GitHub Profile Analysis](#-github-profile-analysis)
@@ -77,6 +84,7 @@ Enter a public GitHub username and OpenSourceMate retrieves useful profile infor
 - Followers and following
 - Link to the GitHub profile
 
+
 ### 🧠 Technical Skill Analysis
 
 OpenSourceMate analyzes the user's public GitHub repositories to identify technical skills and shows:
@@ -86,6 +94,8 @@ OpenSourceMate analyzes the user's public GitHub repositories to identify techni
 - Skill distribution
 - Number of repositories analyzed
 
+
+
 ### 👥 Contributors Wall
 
 OpenSourceMate celebrates its open-source community with a live Contributors Wall on the homepage. It fetches contributor data from the public GitHub Contributors API and:
@@ -94,6 +104,7 @@ OpenSourceMate celebrates its open-source community with a live Contributors Wal
 - Filters bot accounts, anonymous entries, and duplicates.
 - Provides loading and empty states, plus a retry option for API errors and rate limits.
 - Uses a responsive layout for mobile and desktop screens.
+
 
 ### 🎯 Contribution Discovery — Coming Next
 
@@ -112,6 +123,7 @@ Planned capabilities include:
 
 ---
 
+
 ## 🖼️ Screenshots
 
 ### Dashboard
@@ -127,6 +139,7 @@ Planned capabilities include:
 <img width="1213" height="727" alt="Analyze Profile" src="https://github.com/user-attachments/assets/a115a54f-6359-4db9-83d1-647e28e4167a" />
 
 ---
+
 
 ## 🏗️ Project Structure
 
@@ -154,6 +167,7 @@ OpenSourceMate/
 > 📖 For detailed system design, Mermaid request-flow/scoring diagrams, backend service boundaries, and caching architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (and [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ---
+
 
 ## 🛠️ Tech Stack
 
