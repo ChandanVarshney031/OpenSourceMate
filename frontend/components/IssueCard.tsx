@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import type { IssueRecommendation } from "../types/api";
+import type { IssueRecommendation, SimilarIssuesResponse } from "../types/api";
 import { inferIssueDifficulty, type IssueDifficulty } from "../data/mockIssues";
 import { getLabelExplanation, LABEL_GLOSSARY } from "../data/labelGlossary";
+import { fetchSimilarIssues } from "../utils/apiClient";
 import ResponsivenessBadge from "./ResponsivenessBadge";
 import FriendlinessBadge from "./FriendlinessBadge";
 import ContributionRequirementsChips from "./ContributionRequirementsChips";
@@ -21,8 +22,11 @@ export interface IssueCardProps {
   isSelected?: boolean;
   onHide?: () => void;
   onRestore?: () => void;
+  isFocused?: boolean;
+  issueIndex?: number;
   onSelect?: (issue: IssueRecommendation) => void;
   onOpenRepoDetails?: (repository: string, triggerElement: HTMLElement) => void;
+  onFindSimilar?: (issue: IssueRecommendation) => Promise<SimilarIssuesResponse>;
 }
 
 export default function IssueCard({
@@ -34,8 +38,11 @@ export default function IssueCard({
   isSelected = false,
   onHide,
   onRestore,
+  isFocused = false,
+  issueIndex,
   onSelect,
   onOpenRepoDetails,
+  onFindSimilar,
 }: IssueCardProps) {
   const isDark = theme === "dark";
   const cardRef = useRef<HTMLElement>(null);
@@ -46,6 +53,35 @@ export default function IssueCard({
     }
   }, [isSelected]);
   const [showLabelHelp, setShowLabelHelp] = useState(false);
+  const [showSimilar, setShowSimilar] = useState(false);
+  const [loadingSimilar, setLoadingSimilar] = useState(false);
+  const [similarError, setSimilarError] = useState<string | null>(null);
+  const [similarResult, setSimilarResult] = useState<SimilarIssuesResponse | null>(null);
+
+  useEffect(() => {
+    setShowSimilar(false);
+    setSimilarError(null);
+    setSimilarResult(null);
+  }, [issue.id]);
+
+  const handleMoreLikeThisClick = async () => {
+    const nextOpen = !showSimilar;
+    setShowSimilar(nextOpen);
+    if (!nextOpen || similarResult || loadingSimilar) return;
+
+    setLoadingSimilar(true);
+    setSimilarError(null);
+    try {
+      const response = onFindSimilar
+        ? await onFindSimilar(issue)
+        : await fetchSimilarIssues(issue);
+      setSimilarResult(response);
+    } catch {
+      setSimilarError("Unable to load similar issues right now. Please try again.");
+    } finally {
+      setLoadingSimilar(false);
+    }
+  };
 
   const isGoodFirst = issue.labels?.some((l) => l.toLowerCase().includes("good first"));
   const isHelpWanted = issue.labels?.some((l) => l.toLowerCase().includes("help wanted"));
@@ -102,11 +138,15 @@ export default function IssueCard({
       aria-selected={isSelected}
       data-testid="issue-card"
       aria-label={`${issue.title} in ${issue.repository}`}
+      aria-current={isFocused ? "true" : undefined}
+      data-issue-index={issueIndex}
+      data-focused={isFocused ? "true" : undefined}
+      tabIndex={isFocused ? 0 : undefined}
       className={`rounded-2xl border p-5 transition-all duration-200 hover:border-purple-500/40 ${
-        isSelected
+        isFocused || isSelected
           ? isDark
-            ? "border-purple-400 ring-2 ring-purple-500 bg-purple-500/[0.08]"
-            : "border-purple-500 ring-2 ring-purple-500 bg-purple-50/80 shadow-md"
+            ? "border-purple-400 bg-purple-500/10 ring-2 ring-purple-400 ring-offset-2 ring-offset-slate-950 shadow-lg shadow-purple-500/20"
+            : "border-purple-500 bg-purple-50 ring-2 ring-purple-500 ring-offset-2 ring-offset-white shadow-md shadow-purple-500/20"
           : isDark
             ? "border-white/10 bg-white/[0.025] hover:bg-white/[0.04]"
             : "border-gray-200 bg-white shadow-sm hover:shadow-md"
@@ -404,6 +444,98 @@ export default function IssueCard({
               KNOWN_REPO_FRIENDLINESS[issue.repository]?.hasContributing !== false
             }
           />
+
+          {/* More Like This Similar Open Issues Panel (Issue #519) */}
+          {showSimilar && (
+            <div
+              data-testid="similar-issues-panel"
+              className={`mt-4 rounded-xl border p-3.5 text-xs ${
+                isDark
+                  ? "border-sky-500/25 bg-sky-500/[0.05] text-gray-200"
+                  : "border-sky-200 bg-sky-50/70 text-gray-800"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-sky-400">Similar open issues</p>
+                {similarResult?.cached && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                      isDark ? "bg-white/10 text-gray-300" : "bg-white text-gray-600"
+                    }`}
+                  >
+                    Cached
+                  </span>
+                )}
+              </div>
+
+              {loadingSimilar && (
+                <p className="mt-2 text-gray-400">Finding similar open issues...</p>
+              )}
+
+              {similarError && (
+                <p role="alert" className="mt-2 text-red-400">
+                  {similarError}
+                </p>
+              )}
+
+              {!loadingSimilar &&
+                !similarError &&
+                similarResult &&
+                similarResult.similar_issues.length === 0 && (
+                  <p className="mt-2 text-gray-400">
+                    No similar open issues found with shared traits right now.
+                  </p>
+                )}
+
+              {!loadingSimilar &&
+                !similarError &&
+                similarResult &&
+                similarResult.similar_issues.length > 0 && (
+                  <ul className="mt-2.5 space-y-2">
+                    {similarResult.similar_issues.map((sim) => {
+                      const traitsText =
+                        sim.shared_traits_summary || sim.shared_traits.join(", ");
+                      return (
+                        <li
+                          key={sim.id}
+                          className={`rounded-lg border p-2.5 ${
+                            isDark
+                              ? "border-white/10 bg-black/25"
+                              : "border-gray-200 bg-white"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <a
+                              href={sim.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium hover:text-purple-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded"
+                            >
+                              {sim.title}
+                            </a>
+                            <span
+                              className={isDark ? "text-gray-400" : "text-gray-600"}
+                            >
+                              {sim.repository}
+                            </span>
+                          </div>
+                          {traitsText && (
+                            <p
+                              data-testid="similar-issue-traits"
+                              className={`mt-1 text-[11px] ${
+                                isDark ? "text-sky-300" : "text-sky-700"
+                              }`}
+                            >
+                              Shared traits: {traitsText}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+            </div>
+          )}
         </div>
 
         {/* Right Action / Score Column */}
@@ -435,6 +567,22 @@ export default function IssueCard({
               View details
             </button>
           )}
+
+          {/* More Like This Button (Issue #519) */}
+          <button
+            type="button"
+            onClick={handleMoreLikeThisClick}
+            data-testid="more-like-this-button"
+            aria-expanded={showSimilar}
+            aria-label={`More like this for "${issue.title}"`}
+            className={`w-full sm:w-auto rounded-xl border px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+              isDark
+                ? "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                : "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+            }`}
+          >
+            More like this
+          </button>
 
           {/* Repository Details Drawer Trigger (Issue #444) */}
           {onOpenRepoDetails && (
@@ -481,6 +629,8 @@ export default function IssueCard({
           {(isHidden ? onRestore : onHide) && (
             <button
               type="button"
+              data-testid={isHidden ? "restore-issue-button" : "not-interested-button"}
+              aria-label={isHidden ? "Undo" : "Not interested"}
               onClick={isHidden ? onRestore : onHide}
               className={`rounded text-xs underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
                 isDark ? "text-gray-400 hover:text-white" : "text-gray-600 hover:text-gray-900"

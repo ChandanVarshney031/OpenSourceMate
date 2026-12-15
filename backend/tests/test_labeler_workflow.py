@@ -35,7 +35,7 @@ class TestLabelerConfiguration:
         data = load_yaml(LABELER_CONFIG)
         assert isinstance(data, dict), "labeler.yml must be a valid mapping dictionary"
 
-        expected_labels = {"frontend", "backend", "documentation", "devops"}
+        expected_labels = {"frontend", "backend", "documentation", "devops", "docs", "CI"}
         assert set(data.keys()) >= expected_labels, (
             f"labeler.yml missing one of required labels: {expected_labels}"
         )
@@ -52,6 +52,14 @@ class TestLabelerConfiguration:
         assert "labeler" in jobs
         steps = jobs["labeler"].get("steps", [])
         assert any("actions/labeler" in step.get("uses", "") for step in steps)
+        assert any("size-label-action" in step.get("uses", "") for step in steps)
+
+        # All actions must be pinned by a 40-character commit SHA for supply-chain security
+        sha_regex = re.compile(r"^[a-zA-Z0-9_\-\./]+@[a-f0-9]{40}(\s*#.*)?$")
+        for step in steps:
+            uses = step.get("uses")
+            if uses:
+                assert sha_regex.match(uses), f"Action not pinned by commit SHA: {uses}"
 
     def _matches_label(self, label_rules: list, path: str) -> bool:
         for rule in label_rules:
@@ -80,13 +88,18 @@ class TestLabelerConfiguration:
             ("backend/requirements.txt", "backend"),
             ("backend/Dockerfile", "backend"),
             ("docs/LABELS.md", "documentation"),
+            ("docs/LABELS.md", "docs"),
             ("README.md", "documentation"),
+            ("README.md", "docs"),
             ("CONTRIBUTING.md", "documentation"),
             ("ARCHITECTURE.md", "documentation"),
             ("ROADMAP.md", "documentation"),
             (".github/workflows/ci.yml", "devops"),
+            (".github/workflows/ci.yml", "CI"),
             (".github/labeler.yml", "devops"),
+            (".github/labeler.yml", "CI"),
             (".github/dependabot.yml", "devops"),
+            (".github/dependabot.yml", "CI"),
             ("Dockerfile", "devops"),
             (".gitignore", "devops"),
         ],
@@ -113,6 +126,16 @@ class TestLabelerConfiguration:
         data = load_yaml(LABELER_CONFIG)
         assert not self._matches_label(data["devops"], "frontend/app/page.tsx")
         assert not self._matches_label(data["devops"], "backend/app/main.py")
+
+    def test_ci_does_not_label_source_code(self):
+        data = load_yaml(LABELER_CONFIG)
+        assert not self._matches_label(data["CI"], "frontend/app/page.tsx")
+        assert not self._matches_label(data["CI"], "backend/app/main.py")
+
+    def test_docs_does_not_label_source_code(self):
+        data = load_yaml(LABELER_CONFIG)
+        assert not self._matches_label(data["docs"], "frontend/app/page.tsx")
+        assert not self._matches_label(data["docs"], "backend/app/main.py")
 
 
     def test_markdown_documentation_paths_match_documentation_label(self):

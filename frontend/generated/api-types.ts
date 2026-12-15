@@ -33,6 +33,73 @@ export interface ContributionRequirementsResponseSerializer {
   repository: string;
 }
 
+/**
+ * Breakdown of points contributing to the newcomer-friendliness score.
+ */
+export interface DiscoveredRepoScoreBreakdownSerializer {
+  /** Points awarded for open beginner issues (max 30) */
+  beginner_issues_points: number;
+  /** Points awarded for Code of Conduct (max 20) */
+  code_of_conduct_points: number;
+  /** Points awarded for CONTRIBUTING guide (max 25) */
+  contributing_points: number;
+  /** Points awarded for recent activity (max 25) */
+  recent_activity_points: number;
+  /** Sum of newcomer-friendliness points (0-100) */
+  total_score: number;
+}
+
+/**
+ * Response envelope for discovered welcoming repositories.
+ */
+export interface DiscoveredRepositoriesResponseSerializer {
+  /** Target languages evaluated */
+  languages?: string[];
+  /** Ranked list of welcoming repositories */
+  repositories?: DiscoveredRepositorySerializer[];
+  /** Active language filter if any */
+  selected_language?: string | null;
+  /** Active stars filter criteria */
+  stars_filter?: Record<string, unknown>;
+  /** Total count of discovered repositories */
+  total_count?: number;
+}
+
+/**
+ * Discovered repository item with newcomer-friendliness ranking.
+ */
+export interface DiscoveredRepositorySerializer {
+  /** Project description */
+  description?: string | null;
+  /** Forks count */
+  forks?: number;
+  /** Repository full slug (owner/repo) */
+  full_name: string;
+  /** Count of open beginner/good first issues */
+  good_first_issues_count?: number;
+  /** Whether repository has CODE_OF_CONDUCT */
+  has_code_of_conduct?: boolean;
+  /** Whether repository has CONTRIBUTING guidelines */
+  has_contributing?: boolean;
+  /** Web URL to repository */
+  html_url: string;
+  /** Primary repository language */
+  language?: string | null;
+  /** ISO timestamp of most recent activity */
+  last_activity_at?: string | null;
+  /** Repository short name */
+  name: string;
+  /** Calculated newcomer friendliness score (0-100) */
+  newcomer_friendliness_score?: number;
+  /** Friendliness tier classification */
+  newcomer_friendliness_tier?: string;
+  /** Total count of open issues */
+  open_issues_count?: number;
+  score_breakdown: DiscoveredRepoScoreBreakdownSerializer;
+  /** Stargazer count */
+  stars?: number;
+}
+
 export interface ErrorDetailSerializer {
   /** Unique machine-readable error code */
   code: string;
@@ -258,6 +325,9 @@ export interface ApiComponents {
     ApiVersionOverviewSerializer: ApiVersionOverviewSerializer;
     AuthSessionSerializer: AuthSessionSerializer;
     ContributionRequirementsResponseSerializer: ContributionRequirementsResponseSerializer;
+    DiscoveredRepoScoreBreakdownSerializer: DiscoveredRepoScoreBreakdownSerializer;
+    DiscoveredRepositoriesResponseSerializer: DiscoveredRepositoriesResponseSerializer;
+    DiscoveredRepositorySerializer: DiscoveredRepositorySerializer;
     ErrorDetailSerializer: ErrorDetailSerializer;
     ErrorResponseSerializer: ErrorResponseSerializer;
     ExtendedGitHubUserProfileSerializer: ExtendedGitHubUserProfileSerializer;
@@ -483,6 +553,16 @@ export interface ApiPaths {
       response: IssueSearchResponseSerializer;
     };
   };
+  "/api/v1/issues/similar": {
+    post: {
+      query: {
+        limit?: number;
+        refresh?: boolean;
+      };
+      body: Record<string, unknown>;
+      response: Record<string, unknown>;
+    };
+  };
   "/api/v1/matching/explain": {
     post: {
       body: Record<string, unknown>;
@@ -554,6 +634,19 @@ export interface ApiPaths {
   "/api/v1/ready": {
     get: {
       response: ReadinessResponseSerializer;
+    };
+  };
+  "/api/v1/repositories/discover": {
+    get: {
+      query: {
+        language?: string | null;
+        languages?: string | null;
+        username?: string | null;
+        min_stars?: number;
+        max_stars?: number | null;
+        limit?: number;
+      };
+      response: DiscoveredRepositoriesResponseSerializer;
     };
   };
   "/api/v1/repositories/friendliness": {
