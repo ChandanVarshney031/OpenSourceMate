@@ -8,23 +8,35 @@ This workflow accelerates PR triage, helps maintainers identify review areas imm
 
 ---
 
-## 1. Supported Area Labels
+## 1. Supported Labels
 
-The auto-labeler defines rules for four primary domain areas:
+### A. Area Labels (Path-Based)
+The auto-labeler defines rules for primary domain areas in `.github/labeler.yml`:
 
 | Label | Description | Path Patterns Covered |
 | :--- | :--- | :--- |
 | `frontend` | User interface, styling, client-side logic, and frontend test suites | `frontend/**`, `frontend/package.json`, `frontend/tsconfig.json`, `frontend/__tests__/**` |
 | `backend` | FastAPI server logic, REST routes, services, schemas, and python test suites | `backend/**`, `backend/app/**`, `backend/tests/**`, `backend/requirements.txt`, `backend/Dockerfile` |
-| `documentation` | Guides, specifications, architecture documentation, and issue/PR templates | `docs/**`, `*.md`, `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `.github/PULL_REQUEST_TEMPLATE.md` |
-| `devops` | CI/CD pipelines, container files, configuration files, Git and repository configs | `.github/workflows/**`, `.github/labeler.yml`, `.github/dependabot.yml`, `Dockerfile*`, `.gitignore` |
+| `docs` / `documentation` | Guides, specifications, architecture documentation, and issue/PR templates | `docs/**`, `*.md`, `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `.github/PULL_REQUEST_TEMPLATE.md` |
+| `CI` / `devops` | CI/CD pipelines, container files, configuration files, Git and repository configs | `.github/workflows/**`, `.github/labeler.yml`, `.github/dependabot.yml`, `Dockerfile*`, `.gitignore` |
+
+### B. Size Labels (Changed Lines)
+Assigned by lines of code changed (additions + deletions, excluding lockfiles):
+
+| Label | Lines Changed | Description |
+| :--- | :--- | :--- |
+| `size/XS` | 0 – 9 lines | Tiny fixes, typos, single line adjustments |
+| `size/S` | 10 – 49 lines | Small fixes, minor component adjustments |
+| `size/M` | 50 – 249 lines | Medium features, targeted components, bug fixes with tests |
+| `size/L` | 250 – 799 lines | Large features or major refactoring |
+| `size/XL` | 800+ lines | Very large architectural additions |
 
 ---
 
 ## 2. Configuration Structure
 
 ### A. Labeler Configuration (`.github/labeler.yml`)
-Uses the modern `actions/labeler@v5` syntax with `changed-files` and `any-glob-to-any-file`:
+Uses `actions/labeler` syntax with `changed-files` and `any-glob-to-any-file`:
 
 ```yaml
 frontend:
@@ -39,12 +51,25 @@ backend:
           - 'backend/**'
           - 'backend/requirements.txt'
 
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '*.md'
+          - '**/*.md'
+
 documentation:
   - changed-files:
       - any-glob-to-any-file:
           - 'docs/**'
           - '*.md'
           - '**/*.md'
+
+CI:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/workflows/**'
+          - '.github/actions/**'
 
 devops:
   - changed-files:
@@ -55,12 +80,12 @@ devops:
 ```
 
 ### B. Workflow Definition (`.github/workflows/labeler.yml`)
-Triggers on `pull_request_target` events to safely access labels on PRs from forks:
+Triggers on `pull_request_target` events to safely access labels on PRs from forks with read-only permissions on code contents and SHA-pinned actions:
 
 ```yaml
 name: "Pull Request Auto-Labeler"
 
-on:
+"on":
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -68,16 +93,27 @@ permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   labeler:
     runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/labeler@v5
+      - uses: actions/labeler@8558fd74291d67161a8a78ce36a881fa63b766a9 # v5.0.0
         with:
           repo-token: "${{ secrets.GITHUB_TOKEN }}"
           configuration-path: ".github/labeler.yml"
           sync-labels: false
+
+      - uses: pascalgn/size-label-action@56b489b027932ec0cf60438a1a5f1a19c8fc71ff # v0.5.7
+        env:
+          GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
 ```
 
 ---

@@ -9,12 +9,14 @@ import {
   type UserSkillsResponse,
   type MatchedIssuesResponse,
   type MatchedRepositoriesResponse,
+  type SimilarIssuesResponse,
   type WhyNotRecommendedRequest,
   type WhyNotRecommendedResponse,
   type HealthResponse,
   type ApiErrorResponse,
   type CompleteAnalysisResult,
   type ProgramsResponse,
+  type DiscoveredRepositoriesResponse,
   type RepositoryDetails,
   type AuthUserStatus,
   type ExternalPrHistory,
@@ -489,6 +491,41 @@ export async function searchUser(
   return { profile, skills, issues };
 }
 
+export interface FetchDiscoveredRepositoriesOptions extends RequestOptions {
+  language?: string;
+  languages?: string[];
+  username?: string;
+  minStars?: number;
+  maxStars?: number;
+  limit?: number;
+}
+
+/**
+ * Discovers welcoming open-source repositories matching languages, ranked by newcomer-friendliness (Issue #447).
+ */
+export async function fetchDiscoveredRepositories(
+  options: FetchDiscoveredRepositoriesOptions = {}
+): Promise<DiscoveredRepositoriesResponse> {
+  const params = new URLSearchParams();
+  if (options.language) params.append("language", options.language);
+  if (options.languages && options.languages.length > 0) {
+    params.append("languages", options.languages.join(","));
+  }
+  if (options.username) params.append("username", options.username);
+  if (typeof options.minStars === "number" && !isNaN(options.minStars)) {
+    params.append("min_stars", String(options.minStars));
+  }
+  if (typeof options.maxStars === "number" && !isNaN(options.maxStars)) {
+    params.append("max_stars", String(options.maxStars));
+  }
+  if (typeof options.limit === "number" && !isNaN(options.limit)) {
+    params.append("limit", String(options.limit));
+  }
+
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return typedRequest<DiscoveredRepositoriesResponse>(`/api/v1/repositories/discover${query}`, options);
+}
+
 /**
  * Fetches recommended non-archived repositories ranked by overlap with user skills (Issue #399).
  */
@@ -520,6 +557,50 @@ export async function fetchRecommendedRepositories(
     `/api/matching/users/${clean}/repositories${queryString}`,
     options
   );
+}
+
+/**
+ * Fetches capped similar open issues from the backend content-similarity endpoint (Issue #519).
+ */
+export async function fetchSimilarIssues(
+  sourceIssue: {
+    id: number;
+    title: string;
+    repository?: string;
+    url?: string;
+    state?: string;
+    language?: string;
+    labels?: string[];
+    topics?: string[];
+  },
+  options?: RequestOptions & { limit?: number; refresh?: boolean }
+): Promise<SimilarIssuesResponse> {
+  const query = new URLSearchParams();
+  if (options?.limit !== undefined) {
+    query.append("limit", String(options.limit));
+  }
+  if (options?.refresh) {
+    query.append("refresh", "true");
+  }
+  const qs = query.toString() ? `?${query.toString()}` : "";
+  return typedRequest<SimilarIssuesResponse>(`/api/issues/similar${qs}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: sourceIssue.id,
+      title: sourceIssue.title,
+      repository: sourceIssue.repository,
+      url: sourceIssue.url,
+      state: sourceIssue.state || "open",
+      language: sourceIssue.language,
+      labels: sourceIssue.labels || [],
+      topics: sourceIssue.topics || [],
+    }),
+    signal: options?.signal,
+    timeoutMs: options?.timeoutMs,
+    retries: options?.retries,
+    retryDelayMs: options?.retryDelayMs,
+  });
 }
 
 /**
