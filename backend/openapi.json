@@ -95,6 +95,187 @@
         "title": "AuthSessionSerializer",
         "type": "object"
       },
+      "DiscoveredRepoScoreBreakdownSerializer": {
+        "description": "Breakdown of points contributing to the newcomer-friendliness score.",
+        "properties": {
+          "beginner_issues_points": {
+            "description": "Points awarded for open beginner issues (max 30)",
+            "type": "integer"
+          },
+          "code_of_conduct_points": {
+            "description": "Points awarded for Code of Conduct (max 20)",
+            "type": "integer"
+          },
+          "contributing_points": {
+            "description": "Points awarded for CONTRIBUTING guide (max 25)",
+            "type": "integer"
+          },
+          "recent_activity_points": {
+            "description": "Points awarded for recent activity (max 25)",
+            "type": "integer"
+          },
+          "total_score": {
+            "description": "Sum of newcomer-friendliness points (0-100)",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "beginner_issues_points",
+          "recent_activity_points",
+          "contributing_points",
+          "code_of_conduct_points",
+          "total_score"
+        ],
+        "type": "object"
+      },
+      "DiscoveredRepositoriesResponseSerializer": {
+        "description": "Response envelope for discovered welcoming repositories.",
+        "properties": {
+          "languages": {
+            "default": [],
+            "description": "Target languages evaluated",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "repositories": {
+            "default": [],
+            "description": "Ranked list of welcoming repositories",
+            "items": {
+              "": "#/components/schemas/DiscoveredRepositorySerializer"
+            },
+            "type": "array"
+          },
+          "selected_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Active language filter if any"
+          },
+          "stars_filter": {
+            "additionalProperties": true,
+            "default": {},
+            "description": "Active stars filter criteria",
+            "type": "object"
+          },
+          "total_count": {
+            "default": 0,
+            "description": "Total count of discovered repositories",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DiscoveredRepositorySerializer": {
+        "description": "Discovered repository item with newcomer-friendliness ranking.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Project description"
+          },
+          "forks": {
+            "default": 0,
+            "description": "Forks count",
+            "type": "integer"
+          },
+          "full_name": {
+            "description": "Repository full slug (owner/repo)",
+            "type": "string"
+          },
+          "good_first_issues_count": {
+            "default": 0,
+            "description": "Count of open beginner/good first issues",
+            "type": "integer"
+          },
+          "has_code_of_conduct": {
+            "default": false,
+            "description": "Whether repository has CODE_OF_CONDUCT",
+            "type": "boolean"
+          },
+          "has_contributing": {
+            "default": false,
+            "description": "Whether repository has CONTRIBUTING guidelines",
+            "type": "boolean"
+          },
+          "html_url": {
+            "description": "Web URL to repository",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Primary repository language"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "ISO timestamp of most recent activity"
+          },
+          "name": {
+            "description": "Repository short name",
+            "type": "string"
+          },
+          "newcomer_friendliness_score": {
+            "default": 0,
+            "description": "Calculated newcomer friendliness score (0-100)",
+            "type": "integer"
+          },
+          "newcomer_friendliness_tier": {
+            "default": "Moderate",
+            "description": "Friendliness tier classification",
+            "type": "string"
+          },
+          "open_issues_count": {
+            "default": 0,
+            "description": "Total count of open issues",
+            "type": "integer"
+          },
+          "score_breakdown": {
+            "": "#/components/schemas/DiscoveredRepoScoreBreakdownSerializer"
+          },
+          "stars": {
+            "default": 0,
+            "description": "Stargazer count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "full_name",
+          "html_url",
+          "score_breakdown"
+        ],
+        "type": "object"
+      },
       "ErrorDetailSerializer": {
         "properties": {
           "code": {
@@ -2130,6 +2311,64 @@
         "summary": "Search good first issues on GitHub"
       }
     },
+    "/api/v1/issues/similar": {
+      "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Find similar open GitHub issues by content similarity (Issue #519)"
+      }
+    },
     "/api/v1/matching/explain": {
       "post": {
         "requestBody": {
@@ -2545,6 +2784,118 @@
           }
         },
         "summary": "Readiness check (v1)"
+      }
+    },
+    "/api/v1/repositories/discover": {
+      "get": {
+        "description": "Discovers active repositories matching the user's top languages, ranked deterministically by newcomer-friendliness: open beginner issues, recent activity, CONTRIBUTING guide, and Code of Conduct.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "languages",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_stars",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_stars",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/DiscoveredRepositoriesResponseSerializer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "": "#/components/schemas/ErrorResponseSerializer"
+                }
+              }
+            },
+            "description": "Unified error envelope for non-success HTTP responses."
+          }
+        },
+        "summary": "Discover welcoming repositories ranked by newcomer-friendliness (Issue #447)"
       }
     },
     "/api/v1/repositories/friendliness": {

@@ -51,6 +51,18 @@ For complete program rules, claiming workflows, and FAQs, see the [NWOC'26 Progr
 | 'on-hold'          | Temporarily paused by contributor request; exempt from automated unassignment  |
 | 'stale-assignment' | Inactive for 5 days; awaiting contributor update before automated unassignment |
 
+## Pull Request Size
+
+Pull requests are automatically assigned a size label based on the number of changed lines (additions + deletions, excluding lockfiles):
+
+| Label | Scope / Changed Lines |
+| :--- | :--- |
+| `size/XS` | 0 – 9 lines changed |
+| `size/S` | 10 – 49 lines changed |
+| `size/M` | 50 – 249 lines changed |
+| `size/L` | 250 – 799 lines changed |
+| `size/XL` | 800+ lines changed |
+
 ## How to pick an issue
 
 1. If you are new, filter by `beginner`.
