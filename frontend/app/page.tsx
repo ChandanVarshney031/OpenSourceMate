@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ExportMenu from "../components/ExportMenu";
+import DownloadShareCardButton from "../components/DownloadShareCardButton";
 import PrintReportButton from "../components/PrintReportButton";
 import GitHubLink from "../components/GitHubLink";
 import UserAuthButton from "../components/UserAuthButton";
@@ -42,6 +43,7 @@ import { KeyboardShortcutsDialog } from "../components/KeyboardShortcutsDialog";
 import OnboardingTour, { ONBOARDING_TOUR_STORAGE_KEY } from "../components/OnboardingTour";
 import { issueMatchesProgram } from "../utils/programs";
 import { hiddenIssueId, useHiddenIssues } from "../hooks/useHiddenIssues";
+import { useIssueKeyboardNavigation } from "../hooks/useIssueKeyboardNavigation";
 import {
   computeIssueFacets,
   extractAvailableCustomLabels,
@@ -114,7 +116,6 @@ export default function Home() {
   const [activeSection, setActiveSection] = useState<string>("analyzer");
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [selectedIssueIndex, setSelectedIssueIndex] = useState<number>(-1);
 
   // IntersectionObserver for active section highlighting in the navbar
   useEffect(() => {
@@ -228,7 +229,7 @@ export default function Home() {
   const [minScoreFilter, setMinScoreFilter] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [showHidden, setShowHidden] = useState(false);
-  const { hiddenIds, isHidden, hideIssue, restoreIssue } = useHiddenIssues();
+  const { hiddenIds, isHidden, hideIssue, restoreIssue, clearAll } = useHiddenIssues();
   const hiddenCount = recommendations.filter((issue) =>
     hiddenIds.includes(hiddenIssueId(issue))
   ).length;
@@ -612,6 +613,16 @@ export default function Home() {
     searchQuery,
   ]);
 
+  // Keyboard navigation for results list (j/k to move, o/Enter to open, ? for help) (Issue #449)
+  const {
+    focusedIndex: focusedRecommendationIndex,
+    isHelpOpen: isShortcutsHelpOpen,
+    setIsHelpOpen: setIsShortcutsHelpOpen,
+  } = useIssueKeyboardNavigation({
+    issues: filteredRecommendations,
+    enabled: filteredRecommendations.length > 0,
+  });
+
   // Client-side faceted counts for language and label filters (Issue #521)
   const recommendationFacets = useMemo(
     () =>
@@ -646,68 +657,31 @@ export default function Home() {
     ]
   );
 
-  // Reset selected issue index when filtered list shrinks or clears
+  // Focus input with "/" shortcut
   useEffect(() => {
-    if (filteredRecommendations.length === 0) {
-      setSelectedIssueIndex(-1);
-    } else if (selectedIssueIndex >= filteredRecommendations.length) {
-      setSelectedIssueIndex(filteredRecommendations.length - 1);
-    }
-  }, [filteredRecommendations.length, selectedIssueIndex]);
-
-  // Global keyboard shortcuts: "/" (focus input), "?" (help dialog), "j"/"k" (navigate issues), "o" (open selected issue)
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+    const handleFocusInputShortcut = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-
       const activeEl = document.activeElement;
       const isEditing =
         activeEl instanceof HTMLInputElement ||
         activeEl instanceof HTMLTextAreaElement ||
         activeEl instanceof HTMLSelectElement ||
         (activeEl as HTMLElement)?.isContentEditable;
-
       if (isEditing) return;
 
       if (e.key === "/") {
         e.preventDefault();
         usernameInputRef.current?.focus();
         usernameInputRef.current?.select();
-        return;
-      }
-
-      if (e.key === "?") {
+      } else if (e.key === "?" && filteredRecommendations.length === 0) {
         e.preventDefault();
         setShortcutsOpen((prev) => !prev);
-        return;
-      }
-
-      if (shortcutsOpen || filteredRecommendations.length === 0) return;
-
-      if (e.key === "j") {
-        e.preventDefault();
-        setSelectedIssueIndex((prev) =>
-          prev < filteredRecommendations.length - 1 ? prev + 1 : 0
-        );
-      } else if (e.key === "k") {
-        e.preventDefault();
-        setSelectedIssueIndex((prev) =>
-          prev > 0 ? prev - 1 : filteredRecommendations.length - 1
-        );
-      } else if (e.key === "o") {
-        if (selectedIssueIndex >= 0 && selectedIssueIndex < filteredRecommendations.length) {
-          e.preventDefault();
-          const targetIssue = filteredRecommendations[selectedIssueIndex];
-          if (targetIssue?.url) {
-            window.open(targetIssue.url, "_blank", "noopener,noreferrer");
-          }
-        }
       }
     };
 
-    window.addEventListener("keydown", handleGlobalKeyDown);
-    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [filteredRecommendations, selectedIssueIndex, shortcutsOpen]);
+    window.addEventListener("keydown", handleFocusInputShortcut);
+    return () => window.removeEventListener("keydown", handleFocusInputShortcut);
+  }, [filteredRecommendations.length]);
 
   const hasActiveFilters =
     languageFilter !== "all" ||
@@ -1046,6 +1020,13 @@ export default function Home() {
               >
                 {t("nav.faq", "FAQ")}
               </a>
+
+              <Link
+                href="/team"
+                className="rounded-lg px-2 py-1 transition hover:text-purple-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              >
+                Team
+              </Link>
 
               <GitHubLink className="rounded-lg px-2 py-1 transition hover:text-purple-400" />
 
@@ -1539,6 +1520,21 @@ export default function Home() {
                           ? t("profile.linkCopied", "Link copied")
                           : t("profile.copyLink", "Copy link")}
                       </button>
+                      <DownloadShareCardButton
+                        username={profile.username}
+                        name={profile.name}
+                        skills={skills?.skills}
+                        activeSkillNames={activeSkills}
+                        matchCount={
+                          isViewingCached
+                            ? recommendations.length
+                            : totalRecommendations || recommendations.length
+                        }
+                        repositoriesCount={
+                          skills?.total_repositories_analyzed ?? profile.public_repositories
+                        }
+                        theme={theme}
+                      />
                       <button
                         type="button"
                         onClick={() => handleExport("markdown")}
@@ -1788,19 +1784,30 @@ export default function Home() {
                           )}
                         </span>
                         {hiddenCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setShowHidden((value) => !value)}
-                            className="rounded text-xs font-medium text-purple-400 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-                          >
-                            {showHidden
-                              ? t("recommendations.hideHidden", "Hide hidden")
-                              : t(
-                                  "recommendations.showHidden",
-                                  { count: hiddenCount },
-                                  `Show hidden (${hiddenCount})`
-                                )}
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowHidden((value) => !value)}
+                              aria-expanded={showHidden}
+                              className="rounded text-xs font-medium text-purple-400 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                            >
+                              {showHidden
+                                ? t("recommendations.hideHidden", "Hide hidden")
+                                : t(
+                                    "recommendations.showHidden",
+                                    { count: hiddenCount },
+                                    `Show hidden (${hiddenCount})`
+                                  )}
+                            </button>
+                            <span className="text-gray-500">•</span>
+                            <button
+                              type="button"
+                              onClick={clearAll}
+                              className="rounded text-xs font-medium text-gray-400 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                            >
+                              Clear all
+                            </button>
+                          </div>
                         )}
                       </div>
                     )}
@@ -2330,7 +2337,7 @@ export default function Home() {
                   {/* Issue list */}
                   {!loadingMatching && filteredRecommendations.length > 0 && (
                     <div className="mt-6 space-y-4">
-                      {filteredRecommendations.map((issue, index) => (
+                      {filteredRecommendations.map((issue, idx) => (
                         <IssueCard
                           key={issue.id}
                           issue={issue}
@@ -2338,9 +2345,11 @@ export default function Home() {
                           isMock={isDemoData}
                           username={profile?.username || username}
                           isHidden={isHidden(issue)}
-                          isSelected={index === selectedIssueIndex}
+                          isSelected={idx === focusedRecommendationIndex}
                           onHide={() => hideIssue(issue)}
                           onRestore={() => restoreIssue(issue)}
+                          isFocused={focusedRecommendationIndex === idx}
+                          issueIndex={idx}
                         />
                       ))}
 
@@ -2377,6 +2386,13 @@ export default function Home() {
                           </button>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {/* Screen reader live announcement for keyboard navigation */}
+                  {focusedRecommendationIndex >= 0 && focusedRecommendationIndex < filteredRecommendations.length && (
+                    <div className="sr-only" aria-live="polite" aria-atomic="true">
+                      Selected issue {focusedRecommendationIndex + 1} of {filteredRecommendations.length}: {filteredRecommendations[focusedRecommendationIndex].title} in {filteredRecommendations[focusedRecommendationIndex].repository}
                     </div>
                   )}
                 </div>
@@ -2615,10 +2631,13 @@ export default function Home() {
           </div>
         </footer>
 
-        {/* Keyboard Shortcuts Help Dialog (Issue #438) */}
+        {/* Keyboard Shortcuts Help Dialog (Issue #438 / #449) */}
         <KeyboardShortcutsDialog
-          isOpen={shortcutsOpen}
-          onClose={() => setShortcutsOpen(false)}
+          isOpen={shortcutsOpen || isShortcutsHelpOpen}
+          onClose={() => {
+            setShortcutsOpen(false);
+            setIsShortcutsHelpOpen(false);
+          }}
           theme={theme}
         />
 

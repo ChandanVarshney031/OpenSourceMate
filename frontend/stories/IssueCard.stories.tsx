@@ -27,6 +27,15 @@ const meta: Meta<typeof IssueCard> = {
     theme: {
       control: "radio",
       options: ["dark", "light"],
+      description: "Color scheme theme",
+    },
+    isMock: {
+      control: "boolean",
+      description: "Whether to display the mock/demo badge",
+    },
+    isHidden: {
+      control: "boolean",
+      description: "Whether the issue has been marked as hidden",
     },
   },
 };
@@ -109,5 +118,14 @@ export const AdvancedLight: Story = {
       comments: 24,
       match_reasons: ["Matched systems programming interests"],
     },
+  },
+};
+
+export const HiddenIssueState: Story = {
+  args: {
+    theme: "dark",
+    issue: sampleIssue,
+    isMock: false,
+    isHidden: true,
   },
 };
