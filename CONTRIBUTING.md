@@ -176,6 +176,7 @@ curl http://localhost:8000/ready
    ```
    The backend API will be available at `http://localhost:8000`. Interactive OpenAPI documentation is accessible at `http://localhost:8000/docs`.
 
+
 ### 3. Frontend Setup (Next.js)
 
 1. In a new terminal window, navigate to the frontend directory:
@@ -196,6 +197,7 @@ curl http://localhost:8000/ready
    ```
    Open `http://localhost:3000` in your browser.
 
+
 ### 4. Offline Frontend Development (Mock API)
 
 You can develop and test the frontend completely offline without running the backend server or needing a GitHub token:
@@ -214,9 +216,11 @@ See the [Mock API Guide](docs/mock-api.md) for special usernames (`octocat`, `to
 
 ---
 
+
 ## Updating dependencies
 
 Keep dependency installations reproducible by committing the lockfiles used by the project.
+
 
 ### Frontend dependencies
 
@@ -226,6 +230,7 @@ Keep dependency installations reproducible by committing the lockfiles used by t
 - When adding, removing, or updating dependencies, run the appropriate `npm install` command from the `frontend/` directory.
 - Commit both `package.json` and `package-lock.json` whenever dependencies change.
 - Do not edit `package-lock.json` manually.
+
 
 ### Backend dependencies
 
