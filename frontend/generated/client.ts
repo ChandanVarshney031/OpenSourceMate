@@ -7,6 +7,7 @@
 import type {
   ApiVersionOverviewSerializer,
   AuthSessionSerializer,
+  DiscoveredRepositoriesResponseSerializer,
   ExtendedGitHubUserProfileSerializer,
   HealthDiagnosticsSerializer,
   HealthResponseSerializer,
@@ -167,6 +168,12 @@ export function createGeneratedApiClient(
         signal: options.signal,
       });
     },
+    getApiV1BadgeUsernameSvg(options: { path: { username: string }; query?: { theme?: string; refresh?: boolean }; signal?: AbortSignal }): Promise<Record<string, unknown>> {
+      return execute<Record<string, unknown>>(`${normalizeV1Path(`/api/v1/badge/${encodeURIComponent(String(options.path.username))}.svg`, v1Prefix)}${buildQueryString(options.query)}`, {
+        method: "GET",
+        signal: options.signal,
+      });
+    },
     getApiV1GithubReposByOwnerByRepo(options: { path: { owner: string; repo: string }; query?: { refresh?: boolean }; signal?: AbortSignal }): Promise<RepositoryDetailsSerializer> {
       return execute<RepositoryDetailsSerializer>(`${normalizeV1Path(`/api/v1/github/repos/${encodeURIComponent(String(options.path.owner))}/${encodeURIComponent(String(options.path.repo))}`, v1Prefix)}${buildQueryString(options.query)}`, {
         method: "GET",
@@ -233,6 +240,14 @@ export function createGeneratedApiClient(
         signal: options.signal,
       });
     },
+    postApiV1IssuesSimilar(options: { query?: { limit?: number; refresh?: boolean }; body: Record<string, unknown>; signal?: AbortSignal }): Promise<Record<string, unknown>> {
+      return execute<Record<string, unknown>>(`${normalizeV1Path("/api/v1/issues/similar", v1Prefix)}${buildQueryString(options.query)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(options.body),
+        signal: options.signal,
+      });
+    },
     postApiV1MatchingExplain(options: { body: Record<string, unknown>; signal?: AbortSignal }): Promise<Record<string, unknown>> {
       return execute<Record<string, unknown>>(`${normalizeV1Path("/api/v1/matching/explain", v1Prefix)}`, {
         method: "POST",
@@ -253,7 +268,7 @@ export function createGeneratedApiClient(
         signal: options.signal,
       });
     },
-    getApiV1MatchingUsersByUsernameIssues(options: { path: { username: string }; query?: { exclude_stale?: boolean; skills?: string[] | null; program?: string | null; limit?: number; cursor?: number }; signal?: AbortSignal }): Promise<Record<string, unknown>> {
+    getApiV1MatchingUsersByUsernameIssues(options: { path: { username: string }; query?: { exclude_stale?: boolean; skills?: string[] | null; program?: string | null; max_per_repo?: number; limit?: number; cursor?: number }; signal?: AbortSignal }): Promise<Record<string, unknown>> {
       return execute<Record<string, unknown>>(`${normalizeV1Path(`/api/v1/matching/users/${encodeURIComponent(String(options.path.username))}/issues`, v1Prefix)}${buildQueryString(options.query)}`, {
         method: "GET",
         signal: options.signal,
@@ -287,6 +302,12 @@ export function createGeneratedApiClient(
     },
     getApiV1Ready(options: { signal?: AbortSignal } = {}): Promise<ReadinessResponseSerializer> {
       return execute<ReadinessResponseSerializer>(`${normalizeV1Path("/api/v1/ready", v1Prefix)}`, {
+        method: "GET",
+        signal: options.signal,
+      });
+    },
+    getApiV1RepositoriesDiscover(options: { query?: { language?: string | null; languages?: string | null; username?: string | null; min_stars?: number; max_stars?: number | null; limit?: number }; signal?: AbortSignal } = {}): Promise<DiscoveredRepositoriesResponseSerializer> {
+      return execute<DiscoveredRepositoriesResponseSerializer>(`${normalizeV1Path("/api/v1/repositories/discover", v1Prefix)}${buildQueryString(options.query)}`, {
         method: "GET",
         signal: options.signal,
       });

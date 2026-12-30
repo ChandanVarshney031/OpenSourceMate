@@ -21,17 +21,17 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: ShortcutItem[] = [
   },
   {
     keyCombo: ["j"],
-    description: "Select next recommended issue",
+    description: "Move to next recommended issue card",
     category: "Navigation",
   },
   {
     keyCombo: ["k"],
-    description: "Select previous recommended issue",
+    description: "Move to previous recommended issue card",
     category: "Navigation",
   },
   {
-    keyCombo: ["o"],
-    description: "Open the selected issue in a new tab",
+    keyCombo: ["o", "Enter"],
+    description: "Open focused issue on GitHub in a new tab",
     category: "Actions",
   },
   {

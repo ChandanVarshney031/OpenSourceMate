@@ -1,8 +1,10 @@
 # Contributing to OpenSourceMate
 
+
 Thank you for your interest in contributing to **OpenSourceMate**! OpenSourceMate is an open-source platform that analyzes developer profiles to recommend relevant open-source contribution opportunities. We welcome contributions from developers of all skill levels.
 
 ---
+
 
 ## Table of Contents
 
@@ -174,6 +176,7 @@ curl http://localhost:8000/ready
    ```
    The backend API will be available at `http://localhost:8000`. Interactive OpenAPI documentation is accessible at `http://localhost:8000/docs`.
 
+
 ### 3. Frontend Setup (Next.js)
 
 1. In a new terminal window, navigate to the frontend directory:
@@ -194,6 +197,7 @@ curl http://localhost:8000/ready
    ```
    Open `http://localhost:3000` in your browser.
 
+
 ### 4. Offline Frontend Development (Mock API)
 
 You can develop and test the frontend completely offline without running the backend server or needing a GitHub token:
@@ -212,9 +216,11 @@ See the [Mock API Guide](docs/mock-api.md) for special usernames (`octocat`, `to
 
 ---
 
+
 ## Updating dependencies
 
 Keep dependency installations reproducible by committing the lockfiles used by the project.
+
 
 ### Frontend dependencies
 
@@ -224,6 +230,7 @@ Keep dependency installations reproducible by committing the lockfiles used by t
 - When adding, removing, or updating dependencies, run the appropriate `npm install` command from the `frontend/` directory.
 - Commit both `package.json` and `package-lock.json` whenever dependencies change.
 - Do not edit `package-lock.json` manually.
+
 
 ### Backend dependencies
 
@@ -279,6 +286,49 @@ npm run test:coverage
 
 - **Thresholds**: Minimum **50%** across statements, branches, functions, and lines.
 - Summaries are written to `frontend/coverage/` and published in CI summaries.
+
+### Storybook UI Component Development
+
+OpenSourceMate maintains an isolated component library with Storybook:
+
+```bash
+cd frontend
+npm run storybook          # Start Storybook dev server at http://localhost:6006
+npm run build-storybook    # Build static Storybook production bundle
+```
+
+#### How to Add a Story
+When creating or updating a shared UI component, add a corresponding story in `frontend/stories/`:
+
+1. Create `<ComponentName>.stories.tsx` under `frontend/stories/`.
+2. Configure component metadata using `Meta<typeof ComponentName>` with `tags: ["autodocs"]`.
+3. Declare `argTypes` to provide interactive controls for its main props (e.g. `theme`, variants, states).
+4. Define stories covering both Light and Dark themes:
+   ```tsx
+   import type { Meta, StoryObj } from "@storybook/react";
+   import MyComponent from "../components/MyComponent";
+
+   const meta: Meta<typeof MyComponent> = {
+     title: "Components/MyComponent",
+     component: MyComponent,
+     tags: ["autodocs"],
+     argTypes: {
+       theme: { control: "radio", options: ["dark", "light"] },
+     },
+   };
+
+   export default meta;
+   type Story = StoryObj<typeof MyComponent>;
+
+   export const DefaultDark: Story = {
+     args: { theme: "dark" },
+   };
+
+   export const DefaultLight: Story = {
+     args: { theme: "light" },
+   };
+   ```
+5. Ensure the component passes accessibility checks via the `@storybook/addon-a11y` panel.
 
 ---
 
@@ -425,6 +475,39 @@ Because pull requests are merged via squash commits, the PR title becomes the co
 - **Bad**: `Update stuff`, `Feat: add menu` (the type must be lowercase), `fix:handle errors` (a space is required after the colon).
 
 The **PR Title Check** workflow (`.github/workflows/pr-title.yml`) automatically checks this on every pull request (`opened`, `edited`, `synchronize`, `reopened`). If the title does not conform, the check fails with a helpful diagnostic message explaining the required format and allowed types. To fix it, edit the title on GitHub; the check runs again automatically. Dependabot pull requests and automated release PRs are skipped.
+
+#### Automated PR Labeling (Area & Size)
+
+Pull requests are automatically categorized by domain area and code diff size when opened, reopened, synchronized, or marked ready for review via `.github/workflows/labeler.yml`:
+
+##### 1. Area Labels (`.github/labeler.yml`)
+Mapped by changed file paths via GitHub's `actions/labeler`:
+
+| Label | Scope / Path Patterns |
+| :--- | :--- |
+| `frontend` | User interface, components, pages, styling, mocks, tests (`frontend/**`) |
+| `backend` | FastAPI server logic, REST routes, schemas, services, tests (`backend/**`) |
+| `docs` / `documentation` | Guides, Markdown documentation, issue/PR templates (`docs/**`, `*.md`, `.github/PULL_REQUEST_TEMPLATE.md`) |
+| `CI` / `devops` | Workflows, GitHub actions, Docker, container configurations (`.github/workflows/**`, `Dockerfile*`, `.github/labeler.yml`, etc.) |
+
+If a pull request touches multiple areas (e.g. both frontend and backend), all relevant area labels are applied automatically.
+
+##### 2. Size Labels (Changed Lines)
+Assigned by total lines of code changed (additions + deletions, excluding lockfiles):
+
+| Label | Lines Changed | Description |
+| :--- | :--- | :--- |
+| `size/XS` | 0 – 9 lines | Tiny fixes, typos, one-line patches |
+| `size/S` | 10 – 49 lines | Small fixes, minor component adjustments |
+| `size/M` | 50 – 249 lines | Medium features, targeted components, bug fixes with tests |
+| `size/L` | 250 – 799 lines | Large features or major refactoring |
+| `size/XL` | 800+ lines | Very large architectural additions (consider splitting into smaller PRs) |
+
+##### 3. Security & Fork Safety
+- The labeler workflow triggers on `pull_request_target` with least-privilege token permissions (`contents: read`, `pull-requests: write`).
+- It does **not** check out or execute arbitrary code from untrusted forks.
+- All actions are pinned to immutable 40-character commit SHAs for supply chain integrity.
+- Draft pull requests are skipped until marked "Ready for review".
 
 ### Dependency Updates & Review Policy
 
