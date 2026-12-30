@@ -292,6 +292,8 @@ export interface TopRepositoriesResponseSerializer {
 
 export interface UserSkillsSerializer {
   analyzed_at?: string | null;
+  /** Number of pure forks excluded from skill detection (Issue #423) */
+  excluded_forks_count?: number;
   groups?: Record<string, string[]> | null;
   skills?: SkillItemSerializer[];
   /** Total count of analyzed repositories */

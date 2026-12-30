@@ -1153,6 +1153,11 @@
               }
             ]
           },
+          "excluded_forks_count": {
+            "default": 0,
+            "description": "Number of pure forks excluded from skill detection (Issue #423)",
+            "type": "integer"
+          },
           "groups": {
             "anyOf": [
               {
