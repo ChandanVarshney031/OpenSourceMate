@@ -2,13 +2,13 @@
 
 OpenSourceMate ranks open-source issues for developers using a transparent, multi-factor compatibility scoring formula.
 
-All scoring weights, multipliers, point caps, and thresholds are defined in a typed configuration object (`ScoringConfig` in `backend/app/services/scoring_config.py`). There are no magic numbers embedded in the scoring algorithm.
+All scoring weights, multipliers, point caps, and thresholds are defined explicitly in a typed configuration object (`ScoringConfig` in `backend/app/services/scoring_config.py`). There are no magic numbers embedded in the scoring algorithm, ensuring complete reproducibility.
 
 ---
 
 ## 1. Scoring Weights & Thresholds Configuration Table
 
-The table below outlines every weight, threshold, and parameter used by `calculate_issue_score`:
+The table below outlines every weight, threshold, and parameter used by `calculate_issue_score` and recommendation ranking:
 
 | Parameter | Default Value | Category | Description |
 | :--- | :--- | :--- | :--- |
@@ -31,6 +31,7 @@ The table below outlines every weight, threshold, and parameter used by `calcula
 | `freshness_stale_days_threshold` | `60` | Freshness Categorization | Days threshold beyond which issue is marked `Stale`. |
 | `comments_max_threshold` | `10` | Discussion Size | Max comments to qualify for manageable discussion bonus. |
 | `comments_manageable_bonus` | `10` | Discussion Size | Bonus points awarded when `comments <= 10`. |
+| `default_max_issues_per_repo` | `3` | Diversity Cap | Default cap on issues per repository in the final ranked recommendation list. |
 | `min_score` | `0` | Range Constraint | Minimum lower bound for final clamped match score. |
 | `max_score` | `100` | Range Constraint | Maximum upper bound for final clamped match score. |
 
@@ -107,4 +108,43 @@ custom_config = ScoringConfig(
 # Pass config into calculate_issue_score
 result = calculate_issue_score(issue, user_skills, config=custom_config)
 print(result["score"])
+```
+
+---
+
+## 5. Repository Diversity Cap (#446)
+
+When searching for beginner-friendly issues, a single highly active repository with dozens of labeled issues could easily monopolize all top positions in the result list. To guarantee developers see a diverse range of projects and technologies, OpenSourceMate applies a repository diversity cap.
+
+### Behavior & Guarantees
+- **Default Cap**: At most **3 issues** from the same repository appear in the initial recommendations list (`DEFAULT_MAX_ISSUES_PER_REPO = 3`).
+- **Highest Scoring Kept**: For repositories exceeding the cap, only the highest-scoring issues are retained in the primary list.
+- **Strict Relative Ordering**: Applying the cap does **not** change the relative order of the remaining items. Every kept issue maintains its exact original ranked position relative to other projects.
+- **Interactive Expansion**: Below each capped repository, a **"more from this repository"** link allows users to expand the hidden issues in place.
+- **Configurability**:
+  - **Backend API**: The endpoint `/api/matching/users/{username}/issues` accepts an optional `max_per_repo` parameter (default `3`).
+  - **Frontend UI**: Users can adjust the "Max Per Repo" dropdown in the filter controls (`1`, `2`, `3`, `5`, `10`, or `No limit`).
+
+---
+
+## 6. Customizing Diversity Cap in Code
+
+### Backend Usage
+```python
+from app.services.matching_service import apply_repository_diversity_cap
+
+# Given a ranked list of issues (sorted by match score descending):
+ranked_issues = [...]
+
+# Apply cap of 3 (or custom number)
+capped_issues, hidden_issues = apply_repository_diversity_cap(ranked_issues, max_per_repo=3)
+
+# Capped issues contains <= 3 issues per repo, in original relative order
+```
+
+### Frontend Usage
+```typescript
+import { applyRepoDiversityCap } from "../utils/repoDiversity";
+
+const { visibleIssues, hiddenByRepo } = applyRepoDiversityCap(issues, 3, expandedRepos);
 ```

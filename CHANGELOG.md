@@ -8,6 +8,7 @@ All notable changes to OpenSourceMate are recorded here. The format follows
 ### Added
 
 - Matching & Scoring: Configurable match scoring weights and thresholds via typed `ScoringConfig` dataclass in `app/services/scoring_config.py`, full formula reference documentation in `docs/SCORING.md`, offline score breakdown CLI tool in `scripts/explain_score.py`, and comprehensive unit tests verifying that scores remain strictly bounded between 0 and 100 (#422).
+- Backend & Frontend: embeddable SVG skill badge endpoint (`/api/badge/{username}.svg`) listing top 3 detected languages with caching headers, XML sanitization, neutral fallback badges on upstream rate limits or unknown users, and a "Copy badge Markdown" button in the frontend results action bar (#420).
 - Frontend: Team Skill Matrix (`/team`) allowing parallel analysis of up to five GitHub usernames, computing collective skill coverage, shared competencies, and spotlighting technologies only one person knows, with per-user error isolation and an accessible table view (#424).
 - Frontend: Issue detail drawer with safely rendered Markdown, strict zero-dependency XSS sanitization, long body truncation with "Show more", comment count, labels, and accessible keyboard navigation (Escape key and focus trapping) (#340).
 - Frontend: Dedicated Accessibility Statement page at `/accessibility` detailing compliance with WCAG 2.2 Level AA, keyboard operability, color-blind safe palette, known limitations matching audit results, problem reporting mechanisms, and footer links (#334).
