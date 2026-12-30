@@ -1,6 +1,6 @@
-# Security Policy
+# Security  Policy
 
-## Reporting a Vulnerability
+## Reporting  a  Vulnerability
 
 Please do not report security vulnerabilities through public GitHub issues, pull requests, or discussions.
 
