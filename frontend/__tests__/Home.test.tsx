@@ -472,6 +472,30 @@ describe("Analyze Flow - Home Component", () => {
     );
   });
 
+  it("shows the normal not-found error when an example profile lookup fails (#550)", async () => {
+    (global.fetch as jest.Mock).mockImplementation(async (input: string) => {
+      if (input.includes("/external-prs")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ total_merged_prs: 0, recent_prs: [] }),
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({ detail: "Not found" }),
+      };
+    });
+
+    render(<Home />);
+    fireEvent.click(screen.getByTestId("example-profile-octocat"));
+
+    expect(
+      await screen.findByText(/(?:GitHub user not found|could not be found)/i)
+    ).toBeInTheDocument();
+  });
+
   it("handles rate-limit errors cleanly when analyzing an example profile (#523)", async () => {
     (global.fetch as jest.Mock).mockImplementation(async (input: string) => {
       if (input.includes("/external-prs")) {

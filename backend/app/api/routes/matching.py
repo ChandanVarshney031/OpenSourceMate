@@ -11,7 +11,12 @@ from app.services.github_service import (
     get_user_repositories,
 )
 from app.services.issue_service import search_github_issues
-from app.services.matching_service import build_idf, calculate_issue_score
+from app.services.matching_service import (
+    DEFAULT_MAX_ISSUES_PER_REPO,
+    apply_repository_diversity_cap,
+    build_idf,
+    calculate_issue_score,
+)
 from app.services.repo_recommendation_service import (
     fetch_metadata_for_repositories,
     rank_repositories,
@@ -74,6 +79,11 @@ async def get_matched_issues(
     exclude_stale: bool = Query(default=False, description="Filter out stale issues older than 60 days"),
     skills: list[str] | None = Query(default=None, description="Explicit skills to match against"),
     program: str | None = Query(default=None, description="Optional contributor program filter"),
+    max_per_repo: int = Query(
+        default=DEFAULT_MAX_ISSUES_PER_REPO,
+        ge=1,
+        description="Maximum recommendations from the same repository (diversity cap)",
+    ),
     limit: int = Query(default=20, ge=1, le=100, description="Maximum number of recommendations to return (Issue #481)"),
     cursor: int = Query(default=0, ge=0, description="Offset cursor for pagination (Issue #481)"),
 ):
@@ -273,8 +283,13 @@ async def get_matched_issues(
         reverse=True,
     )
 
-    total_count = len(recommendations)
-    page_recommendations = recommendations[cursor : cursor + limit]
+    capped_recommendations, hidden_recommendations = apply_repository_diversity_cap(
+        recommendations,
+        max_per_repo=max_per_repo,
+    )
+
+    total_count = len(capped_recommendations)
+    page_recommendations = capped_recommendations[cursor : cursor + limit]
     next_cursor = cursor + len(page_recommendations) if cursor + len(page_recommendations) < total_count else None
 
     for issue in page_recommendations:
@@ -284,10 +299,15 @@ async def get_matched_issues(
         issue["is_ai_generated"] = explanation_data["is_ai_generated"]
         issue["why_it_matches"] = explanation_data["explanation"]
 
+    for issue in hidden_recommendations:
+        issue.pop("_raw_score", None)
+
     response_data: dict[str, Any] = {
         "username": validated_username,
         "skills": user_skills,
         "recommendations": page_recommendations,
+        "hidden_recommendations": hidden_recommendations,
+        "repo_cap": max_per_repo,
         "total": total_count,
         "next_cursor": next_cursor,
         "limit": limit,
