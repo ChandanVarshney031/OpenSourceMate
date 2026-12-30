@@ -76,6 +76,18 @@ export default function ExampleProfilesRow({
           </button>
         );
       })}
+
+      <p
+        className={`basis-full text-center text-[11px] ${
+          theme === "dark" ? "text-gray-500" : "text-gray-600"
+        }`}
+        data-testid="example-profiles-disclosure"
+      >
+        {t(
+          "hero.exampleProfilesPublicNotice",
+          "Examples use public GitHub profiles. Choose one to run the same analysis as a manual search."
+        )}
+      </p>
     </div>
   );
 }

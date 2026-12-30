@@ -170,6 +170,7 @@ OpenSourceMate/
 ---
 
 
+
 ## 🛠️ Tech Stack
 
 ### Frontend
@@ -204,6 +205,7 @@ The backend is being developed with an AI/data ecosystem that includes technolog
 - REST APIs
 
 ---
+
 
 ## 🚀 Getting Started
 

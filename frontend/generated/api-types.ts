@@ -417,6 +417,18 @@ export interface ApiPaths {
       response: AuthSessionSerializer;
     };
   };
+  "/api/v1/badge/{username}.svg": {
+    get: {
+      path: {
+        username: string;
+      };
+      query: {
+        theme?: string;
+        refresh?: boolean;
+      };
+      response: Record<string, unknown>;
+    };
+  };
   "/api/v1/github/repos/{owner}/{repo}": {
     get: {
       path: {
@@ -574,6 +586,7 @@ export interface ApiPaths {
         exclude_stale?: boolean;
         skills?: string[] | null;
         program?: string | null;
+        max_per_repo?: number;
         limit?: number;
         cursor?: number;
       };

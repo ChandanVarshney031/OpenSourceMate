@@ -2,12 +2,15 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import ExampleProfilesRow from "../components/ExampleProfilesRow";
 import { EXAMPLE_PROFILES } from "../data/exampleProfiles";
 
-describe("ExampleProfilesRow (#523)", () => {
-  it("renders all curated example profiles with accessible labels and tooltips", () => {
+describe("ExampleProfilesRow (#550)", () => {
+  it("renders all curated example profiles with accessible labels, tooltips, and a public-profile disclosure", () => {
     const onSelect = jest.fn();
     render(<ExampleProfilesRow onSelect={onSelect} />);
 
     expect(screen.getByRole("group", { name: /example/i })).toBeInTheDocument();
+    expect(screen.getByTestId("example-profiles-disclosure")).toHaveTextContent(
+      "Examples use public GitHub profiles"
+    );
 
     for (const example of EXAMPLE_PROFILES) {
       const btn = screen.getByTestId(`example-profile-${example.username}`);
@@ -15,6 +18,7 @@ describe("ExampleProfilesRow (#523)", () => {
       expect(btn).toHaveAttribute("type", "button");
       expect(btn).toHaveAttribute("title", example.description);
       expect(btn.getAttribute("aria-label")).toContain(example.description);
+      expect(btn.getAttribute("aria-label")).toContain("public");
       expect(btn).toHaveTextContent(`@${example.username}`);
     }
   });
